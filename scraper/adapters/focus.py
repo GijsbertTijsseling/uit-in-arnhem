@@ -120,6 +120,25 @@ def _format_facility(facility: Optional[str]) -> Optional[str]:
     return facility.strip()
 
 
+def _is_explicitly_free_notice(notice: Optional[str]) -> bool:
+    """Return True only when the notice explicitly states free admission (not free coffee/craft activity)."""
+    if not notice:
+        return False
+    lower = notice.lower()
+    free_admission_patterns = (
+        r"\bgratis\s+(?:toegang|entree)\b",
+        r"\b(?:toegang|entree)\s+is\s+gratis\b",
+        r"\bvrije\s+(?:toegang|entree|inloop)\b",
+    )
+    if not any(re.search(pat, lower) for pat in free_admission_patterns):
+        return False
+    # Exclude conditional free admission (e.g. "gratis toegang met Cineville/Gelrepas")
+    conditional_patterns = (r"\bmet\s+(?:de\s+|een\s+)?(?:cineville|gelrepas|pas)\b", r"\bop\s+vertoon\b")
+    if any(re.search(pat, lower) for pat in conditional_patterns):
+        return False
+    return True
+
+
 def _extract_price_from_notice(notice: Optional[str]) -> Optional[float]:
     """Extract an explicit euro price from a special notice if mentioned."""
     if not notice:
@@ -326,8 +345,9 @@ class FocusAdapter(BaseAdapter):
             featured_img = ((node.get("featuredImage") or {}).get("node") or {}).get("sourceUrl")
 
             # Determine price (Focus standard ticket or explicit special notice price)
-            notice_price = _extract_price_from_notice(movie_info.get("notice"))
-            is_free = notice_price == 0.0 or ("gratis" in (movie_info.get("notice") or "").lower() and "drankje" not in (movie_info.get("notice") or "").lower())
+            notice_text = movie_info.get("notice") or ""
+            notice_price = _extract_price_from_notice(notice_text)
+            is_free = notice_price == 0.0 or _is_explicitly_free_notice(notice_text)
             price_type = "free" if is_free else "paid"
             price_val = 0.0 if is_free else notice_price
 
