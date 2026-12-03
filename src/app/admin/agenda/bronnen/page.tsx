@@ -441,6 +441,7 @@ export default function AdminAgendaSourcesPage() {
                     <option value="luxor">Luxor Live (Microdata)</option>
                     <option value="musis">Musis &amp; Stadstheater (API)</option>
                     <option value="posttheater">Posttheater (Ticketmatic)</option>
+                    <option value="focus">Focus Filmtheater (GraphQL)</option>
                   </select>
                 </div>
 

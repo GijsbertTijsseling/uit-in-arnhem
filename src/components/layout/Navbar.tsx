@@ -98,6 +98,7 @@ export function Navbar() {
                 const isCurrentPage =
                   pathname === section.href ||
                   (section.href !== '/' && pathname.startsWith(section.href) && !section.href.includes('?')) ||
+                  (section.href === '/agenda' && pathname.startsWith('/bioscoopagenda')) ||
                   (section.href === '/over-ons' && pathname.startsWith('/contact'));
                 const isDropdownActive = activeDropdown === section.label;
 

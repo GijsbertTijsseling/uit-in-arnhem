@@ -7,7 +7,7 @@ import { PlusCircle, Edit3, Eye, MapPin, Building2, Globe, ExternalLink, Calenda
 export const revalidate = 0;
 
 export default async function AdminLocationsListPage() {
-  const [locations, events] = await Promise.all([getLocations(), getEvents({ includePast: true })]);
+  const [locations, events] = await Promise.all([getLocations(), getEvents({ includePast: true, includeCinema: true })]);
 
   // Count events per location
   const eventCounts: { [key: string]: number } = {};

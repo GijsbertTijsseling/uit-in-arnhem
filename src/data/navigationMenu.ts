@@ -32,11 +32,11 @@ export const NAVIGATION_MENU: NavMenuSection[] = [
       {
         title: 'Wanneer',
         items: [
-          { label: 'Volledige agenda', href: '/agenda' },
-          { label: 'Vandaag in Arnhem', href: '/agenda?filter=vandaag' },
-          { label: 'Morgen te doen', href: '/agenda?filter=morgen' },
-          { label: 'Dit weekend in Arnhem', href: '/agenda?filter=weekend' },
+          { label: 'Agenda', href: '/agenda' },
+          { label: 'Vandaag', href: '/agenda?filter=today' },
           { label: 'Deze week', href: '/agenda?filter=this_week' },
+          { label: 'Komend weekend', href: '/agenda?filter=weekend' },
+          { label: 'Bioscoopagenda', href: '/bioscoopagenda' },
         ],
       },
       {
@@ -46,7 +46,6 @@ export const NAVIGATION_MENU: NavMenuSection[] = [
           { label: 'Theater & Dans', href: '/agenda?category=theater-dans' },
           { label: 'Comedy & Cabaret', href: '/agenda?category=comedy' },
           { label: 'Exposities & Musea', href: '/agenda?category=kunst-expo' },
-          { label: 'Film in Focus Cinema', href: '/agenda?category=film' },
           { label: 'Festivals & Markten', href: '/agenda?category=festival' },
         ],
       },

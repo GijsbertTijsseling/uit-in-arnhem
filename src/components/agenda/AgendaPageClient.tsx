@@ -24,14 +24,26 @@ export function AgendaPageClient({
   defaultFilter = 'all',
   defaultPage = 1,
 }: AgendaPageClientProps) {
+  const normalizeFilter = (filter: string) => {
+    if (filter === 'vandaag') return 'today';
+    if (filter === 'morgen') return 'tomorrow';
+    return filter;
+  };
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(defaultCategory);
-  const [selectedDateFilter, setSelectedDateFilter] = useState(defaultFilter);
+  const [selectedDateFilter, setSelectedDateFilter] = useState(() => normalizeFilter(defaultFilter));
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [currentPage, setCurrentPage] = useState(defaultPage);
   const resultsTopRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setSelectedCategory(defaultCategory);
+    setSelectedDateFilter(normalizeFilter(defaultFilter));
+    setCurrentPage(defaultPage);
+  }, [defaultCategory, defaultFilter, defaultPage]);
 
   const filteredEvents = useMemo(() => {
     const today = new Date();
@@ -183,7 +195,7 @@ export function AgendaPageClient({
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Zoek op titel, podium (bijv. Luxor, Focus) of genre..."
+              placeholder="Zoek op titel, podium (bijv. Luxor, Musis) of genre..."
               className="w-full pl-12 pr-10 py-3.5 bg-zinc-50 border border-zinc-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#FF4F00] focus:bg-white transition-all"
             />
             {searchQuery && (
@@ -266,9 +278,9 @@ export function AgendaPageClient({
           }}
         />
 
-        {/* Category Pills */}
+        {/* Category Pills (film has its own dedicated Bioscoopagenda) */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2">
-          {EVENT_CATEGORIES.map((cat) => {
+          {EVENT_CATEGORIES.filter((cat) => cat.id !== 'film').map((cat) => {
             const active = selectedCategory === cat.id;
             return (
               <button

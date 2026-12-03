@@ -102,7 +102,15 @@ export async function getArticleBySlug(slug: string): Promise<Article | null> {
   }
 }
 
-export async function getEvents(options: { includePast?: boolean } = {}): Promise<AgendaItem[]> {
+export function isCinemaEvent(event: { source?: string | null; category?: string | null }): boolean {
+  const source = (event.source || '').toLowerCase();
+  const category = (event.category || '').toLowerCase();
+  return source === 'focus' || category === 'film';
+}
+
+export async function getEvents(
+  options: { includePast?: boolean; includeCinema?: boolean; onlyCinema?: boolean } = {}
+): Promise<AgendaItem[]> {
   try {
     const supabase = createClient();
     let query = supabase
@@ -125,7 +133,7 @@ export async function getEvents(options: { includePast?: boolean } = {}): Promis
       return [];
     }
 
-    return data.map((item: any) => {
+    const mapped: AgendaItem[] = data.map((item: any) => {
       const loc = item.locations || (item.venue_name ? getLocationFromCatalog(item.venue_name) : null);
       return {
         id: item.id || `evt-${item.slug}`,
@@ -173,6 +181,14 @@ export async function getEvents(options: { includePast?: boolean } = {}): Promis
         updated_at: item.updated_at,
       };
     });
+
+    if (options.onlyCinema) {
+      return mapped.filter((item) => isCinemaEvent(item));
+    }
+    if (!options.includeCinema) {
+      return mapped.filter((item) => !isCinemaEvent(item));
+    }
+    return mapped;
   } catch (err) {
     console.error('Failed to get events:', err);
     return [];
@@ -266,7 +282,7 @@ export async function getAllEventsForAdmin(options: { status?: string } = {}): P
 }
 
 export async function getEventBySlug(slug: string): Promise<AgendaItem | null> {
-  const events = await getEvents({ includePast: true });
+  const events = await getEvents({ includePast: true, includeCinema: true });
   const lower = slug.toLowerCase();
   const match = events.find((e) =>
     e.slug === slug ||
@@ -367,7 +383,7 @@ export async function getEventsByLocation(
   locationIdOrSlug: string,
   options: { includePast?: boolean } = {}
 ): Promise<AgendaItem[]> {
-  const events = await getEvents(options);
+  const events = await getEvents({ ...options, includeCinema: true });
   const lower = locationIdOrSlug.toLowerCase();
 
   return events.filter((e) => {

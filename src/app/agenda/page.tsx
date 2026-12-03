@@ -1,8 +1,9 @@
 import React from 'react';
+import { redirect } from 'next/navigation';
 import { getEvents } from '@/lib/supabase/api';
 import { AgendaPageClient } from '@/components/agenda/AgendaPageClient';
 import { ButtonLink } from '@/components/ui/Button';
-import { Plus } from 'lucide-react';
+import { Plus, Film } from 'lucide-react';
 
 export const metadata = {
   title: 'Agenda Arnhem | Concerten, Theater, Festivals & Evenementen',
@@ -17,6 +18,9 @@ interface AgendaPageProps {
 
 export default async function AgendaPage({ searchParams }: AgendaPageProps) {
   const resolvedParams = await searchParams;
+  if (resolvedParams.category?.toLowerCase() === 'film') {
+    redirect('/bioscoopagenda');
+  }
   const events = await getEvents();
   const parsedPage = Number(resolvedParams.page);
   const defaultPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
@@ -34,7 +38,11 @@ export default async function AgendaPage({ searchParams }: AgendaPageProps) {
           </p>
         </div>
 
-        <div className="shrink-0">
+        <div className="shrink-0 flex flex-wrap items-center gap-3">
+          <ButtonLink href="/bioscoopagenda" variant="secondary" size="md">
+            <Film className="w-4 h-4 text-[#FF4F00]" />
+            <span>Bioscoopagenda</span>
+          </ButtonLink>
           <ButtonLink href="/agenda/aanmelden" variant="primary" size="md">
             <Plus className="w-4 h-4" />
             <span>Evenement aanmelden</span>

@@ -3,6 +3,7 @@ from scraper.adapters.base import BaseAdapter
 from scraper.adapters.musis import MusisAdapter
 from scraper.adapters.luxor import LuxorAdapter
 from scraper.adapters.posttheater import PosttheaterAdapter
+from scraper.adapters.focus import FocusAdapter
 from scraper.adapters.generic_jsonld import GenericJsonLdAdapter
 from scraper.models import SourceConfig
 
@@ -10,6 +11,7 @@ ADAPTER_MAP: Dict[str, Type[BaseAdapter]] = {
     "musis": MusisAdapter,
     "luxor": LuxorAdapter,
     "posttheater": PosttheaterAdapter,
+    "focus": FocusAdapter,
     "generic_jsonld": GenericJsonLdAdapter,
     "schema_org": GenericJsonLdAdapter,
 }

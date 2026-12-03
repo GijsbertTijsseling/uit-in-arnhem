@@ -34,7 +34,7 @@ SUPABASE_KEY = (
 DATABASE_URL = (
     os.getenv("DATABASE_URL")
     or os.getenv("SUPABASE_DB_URL")
-    or "postgresql://postgres:ZZzr336rEG4T04Su@db.ldvclkymaiopytbkjulp.supabase.co:5432/postgres"
+    or "postgresql://postgres.ldvclkymaiopytbkjulp:ZZzr336rEG4T04Su@aws-1-eu-central-1.pooler.supabase.com:5432/postgres"
 )
 
 USER_AGENT = os.getenv(

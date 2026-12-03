@@ -86,6 +86,16 @@ class SyncEngine:
                     default_venue_address="Rosendaalsestraat 27",
                     default_category_slug="comedy",
                 ),
+                SourceConfig(
+                    name="Focus Filmtheater Arnhem",
+                    slug="focus",
+                    url="https://www.focusarnhem.nl/films",
+                    adapter_type="focus",
+                    default_venue_name="Focus Filmtheater",
+                    default_venue_address="Audrey Hepburnplein 1",
+                    default_category_slug="film",
+                    sync_frequency="daily",
+                ),
             ]
 
         if self.use_postgres:

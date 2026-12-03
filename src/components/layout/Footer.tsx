@@ -9,6 +9,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 
 const DISCOVER_LINKS = [
   { label: 'Uitagenda', href: '/agenda' },
+  { label: 'Bioscoopagenda', href: '/bioscoopagenda' },
   { label: 'Dit weekend', href: '/agenda?filter=weekend' },
   { label: 'Zien & doen', href: '/zien-en-doen' },
   { label: 'Wijken van Arnhem', href: '/wijken' },

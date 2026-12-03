@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LocatiesPage() {
-  const [locations, events] = await Promise.all([getLocations(), getEvents({ includePast: false })]);
+  const [locations, events] = await Promise.all([getLocations(), getEvents({ includePast: false, includeCinema: true })]);
 
   // Count events per location
   const eventCounts: { [key: string]: number } = {};

@@ -2,7 +2,7 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getEventBySlug, getEvents, getLocations } from '@/lib/supabase/api';
+import { getEventBySlug, getEvents, getLocations, isCinemaEvent } from '@/lib/supabase/api';
 import { CalendarExport } from '@/components/agenda/CalendarExport';
 import { EventCard } from '@/components/agenda/EventCard';
 import { EventHeroImage } from '@/components/agenda/EventHeroImage';
@@ -56,7 +56,11 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     notFound();
   }
 
-  const [allEvents, allLocations] = await Promise.all([getEvents(), getLocations()]);
+  const isCinema = isCinemaEvent(event);
+  const [allEvents, allLocations] = await Promise.all([
+    getEvents(isCinema ? { onlyCinema: true } : {}),
+    getLocations(),
+  ]);
   const relatedEvents = allEvents
     .filter((e) => e.slug !== event.slug)
     .slice(0, 3);
@@ -101,11 +105,11 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       {/* Back button */}
       <div>
         <Link
-          href="/agenda"
+          href={isCinema ? '/bioscoopagenda' : '/agenda'}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-[#FF4F00] uppercase tracking-wider transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
-          <span>Terug naar agenda</span>
+          <span>{isCinema ? 'Terug naar bioscoopagenda' : 'Terug naar agenda'}</span>
         </Link>
       </div>
 
@@ -284,13 +288,30 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                   <Calendar className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="font-bold text-zinc-900">Datum & Tijd</div>
+                  <div className="font-bold text-zinc-900">
+                    {event.performances && event.performances.length > 1
+                      ? 'Eerstvolgende voorstelling'
+                      : 'Datum & Tijd'}
+                  </div>
                   <div className="text-zinc-600 mt-0.5">{formatDateTime(event.start_date)}</div>
-                  {event.end_date && (
-                    <div className="text-xs text-zinc-400 mt-0.5">
-                      Tot {formatTime(event.end_date)} uur
-                    </div>
-                  )}
+                  {(() => {
+                    const firstEnd = event.performances?.[0]?.end_date || event.end_date;
+                    if (!firstEnd) return null;
+                    const startDay = new Date(event.start_date).toDateString();
+                    const endDay = new Date(firstEnd).toDateString();
+                    if (startDay === endDay) {
+                      return (
+                        <div className="text-xs text-zinc-400 mt-0.5">
+                          Tot {formatTime(firstEnd)} uur
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="text-xs text-zinc-400 mt-0.5">
+                        Te zien t/m {formatDate(firstEnd)}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -369,10 +390,15 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
         <section className="pt-12 border-t border-zinc-200 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h3 className="font-heading font-extrabold text-2xl text-zinc-900">
-              Ook interessant in Arnhem
+              {isCinema ? 'Meer films in Arnhem' : 'Ook interessant in Arnhem'}
             </h3>
-            <ButtonLink href="/agenda" variant="secondary" size="sm" className="self-start sm:self-auto shrink-0">
-              <span>Volledige agenda</span>
+            <ButtonLink
+              href={isCinema ? '/bioscoopagenda' : '/agenda'}
+              variant="secondary"
+              size="sm"
+              className="self-start sm:self-auto shrink-0"
+            >
+              <span>{isCinema ? 'Volledige bioscoopagenda' : 'Volledige agenda'}</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </ButtonLink>
           </div>
