@@ -149,7 +149,13 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
                     : 'text-zinc-800 font-bold'
                 }
               >
-                {isFree ? 'Gratis toegang' : event.price_from != null ? `Vanaf ${formatPrice(event.price_from)}` : 'Betaald'}
+                {isFree
+                  ? 'Gratis toegang'
+                  : event.price_from != null
+                    ? isCinema
+                      ? formatPrice(event.price_from)
+                      : `Vanaf ${formatPrice(event.price_from)}`
+                    : 'Betaald'}
               </span>
               {event.venue_name && (
                 <>
@@ -203,10 +209,35 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
             {/* Ticket & Price box */}
             <div className="pb-6 border-b border-zinc-200">
-              <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Entree</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                {isCinema ? 'Normaal tarief' : 'Entree'}
+              </span>
               <div className="text-3xl font-extrabold text-zinc-950 mt-1">
                 {isFree ? 'Gratis entree' : event.price_from != null ? formatPrice(event.price_from) : 'Zie website'}
               </div>
+
+              {(() => {
+                const tariffs = event.performances?.find((p) => p.tariffs && p.tariffs.length > 0)?.tariffs || [];
+                const secondaryTariffs = tariffs.filter(
+                  (t) => !t.label.toLowerCase().startsWith('normaal')
+                );
+                if (secondaryTariffs.length === 0) return null;
+                return (
+                  <div className="mt-3 pt-3 border-t border-zinc-200/80 space-y-1.5">
+                    {secondaryTariffs.map((tariff) => (
+                      <div
+                        key={tariff.label}
+                        className="flex items-center justify-between text-xs text-zinc-600"
+                      >
+                        <span>{tariff.label}</span>
+                        <span className="font-semibold text-zinc-900">
+                          {tariff.price === 0 ? 'Gratis (met pas)' : formatPrice(tariff.price)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
 
               {(event.ticket_url || event.source_url) && event.status !== 'cancelled' ? (
                 <ButtonLink

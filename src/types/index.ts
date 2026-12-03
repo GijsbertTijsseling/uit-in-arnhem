@@ -66,12 +66,18 @@ export interface Location {
   updated_at?: string;
 }
 
+export interface EventTariff {
+  label: string;
+  price: number;
+}
+
 export interface EventPerformance {
   start_date: string;
   end_date?: string | null;
   ticket_url?: string;
   is_sold_out?: boolean;
   venue_sublocation?: string;
+  tariffs?: EventTariff[];
 }
 
 export interface AgendaItem {

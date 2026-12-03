@@ -266,6 +266,7 @@ class SyncEngine:
                     "ticket_url": p.ticket_url,
                     "is_sold_out": p.is_sold_out,
                     "venue_sublocation": p.venue_sublocation,
+                    **({"tariffs": p.tariffs} if p.tariffs else {}),
                 }
                 for p in event.performances
             ]

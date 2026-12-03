@@ -1,7 +1,9 @@
 import html
+import json
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -13,6 +15,26 @@ from scraper.config import logger
 AMSTERDAM_TZ = ZoneInfo("Europe/Amsterdam")
 
 GRAPHQL_ENDPOINT = "https://backend.focusarnhem.nl/wp/graphql"
+TICKET_SHOP_URL = "https://tickets.focusarnhem.nl/shop/tickets-new.php?showid={show_id}"
+
+INTERNAL_TARIFF_KEYWORDS = (
+    "medewerker",
+    "bestuur",
+    "vrijwilliger",
+    "joker",
+    "vrijkaart",
+    "pers",
+    "complimentary",
+    "intern",
+    "gast",
+)
+
+TARIFF_LABEL_NORMALIZATION = {
+    "f pas": "F-pas",
+    "f-pas": "F-pas",
+    "cineville": "Cineville",
+    "we are public": "We Are Public",
+}
 
 # Query all five Ticketlab filters so we capture both the weekly film program
 # (typically published Thu–Wed) AND all specials, junior films, and presale
@@ -150,6 +172,97 @@ def _extract_price_from_notice(notice: Optional[str]) -> Optional[float]:
         return float(m.group(1).replace(",", "."))
     except ValueError:
         return None
+
+
+def _normalize_tariff_label(raw: str) -> str:
+    cleaned = re.sub(r"\s+", " ", raw).strip()
+    return TARIFF_LABEL_NORMALIZATION.get(cleaned.lower(), cleaned)
+
+
+def _fetch_show_tariffs(
+    show_id: int, headers: Dict[str, str]
+) -> Tuple[Optional[float], List[Dict[str, Any]]]:
+    """
+    Fetch public visitor ticket tariffs for a Focus Ticketlab show_id.
+    Returns (normal_price, public_tariffs_list).
+    """
+    url = TICKET_SHOP_URL.format(show_id=show_id)
+    try:
+        resp = httpx.get(url, headers=headers, follow_redirects=True, timeout=15.0)
+        resp.raise_for_status()
+        body = resp.text
+    except Exception as e:
+        logger.debug(f"Could not fetch Focus ticket tariffs for show {show_id}: {e}")
+        return None, []
+
+    m = re.search(r'\{"\d+":\{"id":\d+', body)
+    if not m:
+        return None, []
+
+    try:
+        raw_types, _ = json.JSONDecoder().raw_decode(body, m.start())
+    except Exception:
+        return None, []
+
+    public_tariffs: List[Dict[str, Any]] = []
+    seen_labels = set()
+    normal_price: Optional[float] = None
+    fallback_unrestricted_price: Optional[float] = None
+
+    for item in raw_types.values():
+        if not isinstance(item, dict):
+            continue
+        if item.get("restricted"):
+            continue
+        desc = (item.get("description") or "").strip()
+        if not desc:
+            continue
+        lower_desc = desc.lower()
+        requires = item.get("requires") or {}
+        req_type = (requires.get("type") or "").lower() if isinstance(requires, dict) else ""
+
+        # Skip coupon / internal staff / board tariffs
+        if req_type == "coupon":
+            continue
+        if any(kw in lower_desc for kw in INTERNAL_TARIFF_KEYWORDS):
+            continue
+
+        try:
+            price = round(float(item.get("price", 0)) + float(item.get("surcharge", 0)), 2)
+        except (TypeError, ValueError):
+            continue
+
+        label = _normalize_tariff_label(desc)
+        if label.lower() in seen_labels:
+            continue
+        seen_labels.add(label.lower())
+
+        public_tariffs.append({"label": label, "price": price})
+
+        if lower_desc == "normaal" or lower_desc.startswith("normaal "):
+            normal_price = price
+        elif not req_type and fallback_unrestricted_price is None and price > 0:
+            fallback_unrestricted_price = price
+
+    # Order tariffs nicely: Normaal first, then CJP/Student/Kind, then passes (F-pas, Gelrepas, Cineville)
+    def _tariff_sort_key(t: Dict[str, Any]) -> Tuple[int, float, str]:
+        l = t["label"].lower()
+        if l.startswith("normaal"):
+            return (0, -t["price"], l)
+        if any(k in l for k in ("cjp", "student", "scholier", "kind", "jeugd")):
+            return (1, t["price"], l)
+        if "f-pas" in l:
+            return (2, t["price"], l)
+        if "gelrepas" in l:
+            return (3, t["price"], l)
+        if "cineville" in l:
+            return (4, t["price"], l)
+        return (5, t["price"], l)
+
+    public_tariffs.sort(key=_tariff_sort_key)
+
+    resolved_normal = normal_price if normal_price is not None else fallback_unrestricted_price
+    return resolved_normal, public_tariffs
 
 
 class FocusAdapter(BaseAdapter):
@@ -291,7 +404,7 @@ class FocusAdapter(BaseAdapter):
                 slug = node.get("slug") or str(db_id)
                 movie_link = f"https://www.focusarnhem.nl/agenda/{slug}"
 
-            parsed_perfs: List[ScrapedPerformance] = []
+            parsed_perfs_with_ids: List[Tuple[Optional[int], ScrapedPerformance]] = []
             seen_perf_keys = set()
 
             for p in raw_perfs:
@@ -313,21 +426,31 @@ class FocusAdapter(BaseAdapter):
                 ticket_status = (p.get("ticketStatus") or "").lower()
                 is_sold_out = "sold" in ticket_status or "uitverkocht" in ticket_status
 
-                parsed_perfs.append(
-                    ScrapedPerformance(
-                        start_date=start_dt,
-                        end_date=end_dt,
-                        ticket_url=movie_link,
-                        is_sold_out=is_sold_out,
-                        venue_sublocation=_format_facility(p.get("facility")),
+                perf_id = p.get("id")
+                perf_ticket_url = (
+                    f"https://www.focusarnhem.nl/tickets/{perf_id}" if perf_id else movie_link
+                )
+
+                parsed_perfs_with_ids.append(
+                    (
+                        perf_id,
+                        ScrapedPerformance(
+                            start_date=start_dt,
+                            end_date=end_dt,
+                            ticket_url=perf_ticket_url,
+                            is_sold_out=is_sold_out,
+                            venue_sublocation=_format_facility(p.get("facility")),
+                        ),
                     )
                 )
 
-            if not parsed_perfs:
+            if not parsed_perfs_with_ids:
                 continue
 
             # Sort screenings chronologically
-            parsed_perfs.sort(key=lambda perf: perf.start_date)
+            parsed_perfs_with_ids.sort(key=lambda pair: pair[1].start_date)
+            first_show_id = next((pid for pid, _ in parsed_perfs_with_ids if pid), None)
+            parsed_perfs = [perf for _, perf in parsed_perfs_with_ids]
 
             first_perf = parsed_perfs[0]
             last_perf = parsed_perfs[-1]
@@ -375,6 +498,7 @@ class FocusAdapter(BaseAdapter):
                 performances=parsed_perfs,
                 raw_data={
                     "database_id": db_id,
+                    "first_show_id": first_show_id,
                     "event_data": event_data,
                     "is_special": any(bool(p.get("isSpecial")) for p in raw_perfs),
                     "audiences": [a.get("name") for a in ((node.get("movieAudiences") or {}).get("nodes") or [])],
@@ -386,11 +510,34 @@ class FocusAdapter(BaseAdapter):
             if limit and len(events) >= limit:
                 break
 
+        # Concurrently enrich each movie with live Ticketlab ticket prices & public tariffs
+        logger.info(f"Enriching {len(events)} Focus films with live Ticketlab prices...")
+        enriched_prices = 0
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            future_to_event = {}
+            for ev in events:
+                sid = (ev.raw_data or {}).get("first_show_id")
+                if sid:
+                    future_to_event[executor.submit(_fetch_show_tariffs, sid, self.headers)] = ev
+
+            for future in as_completed(future_to_event):
+                ev = future_to_event[future]
+                try:
+                    normal_price, public_tariffs = future.result()
+                    if normal_price is not None:
+                        ev.price = normal_price
+                        ev.price_type = "free" if normal_price == 0.0 else "paid"
+                        enriched_prices += 1
+                    if public_tariffs and ev.performances:
+                        ev.performances[0].tariffs = public_tariffs
+                except Exception as e:
+                    logger.debug(f"Price enrichment failed for {ev.title}: {e}")
+
         # Sort movies by earliest upcoming screening
         events.sort(key=lambda e: e.start_date)
         logger.info(
-            f"Focus scrape complete: {len(events)} films with "
-            f"{sum(len(e.performances) for e in events)} total upcoming screenings."
+            f"Focus scrape complete: {len(events)} films ({enriched_prices} with live prices) "
+            f"and {sum(len(e.performances) for e in events)} total upcoming screenings."
         )
         return events
 

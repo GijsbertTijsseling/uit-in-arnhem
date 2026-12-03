@@ -11,6 +11,7 @@ class ScrapedPerformance(BaseModel):
     is_sold_out: bool = False
     venue_sublocation: Optional[str] = None
     price_from: Optional[float] = None
+    tariffs: Optional[List[Dict[str, Any]]] = None
 
 class ScrapedEvent(BaseModel):
     source: str
@@ -59,6 +60,7 @@ class ScrapedEvent(BaseModel):
                     "start": p.start_date.isoformat(),
                     "sold_out": p.is_sold_out,
                     "ticket_url": p.ticket_url,
+                    "tariffs": p.tariffs,
                 }
                 for p in self.performances
             ],
