@@ -30,7 +30,7 @@ export const NAVIGATION_MENU: NavMenuSection[] = [
     description: 'Alles wat er vandaag, morgen en dit weekend te beleven is in Arnhem.',
     columns: [
       {
-        title: 'Wanneer',
+        title: 'Programma',
         items: [
           { label: 'Agenda', href: '/agenda' },
           { label: 'Vandaag', href: '/agenda?filter=today' },
