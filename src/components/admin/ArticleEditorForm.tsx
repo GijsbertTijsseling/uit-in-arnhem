@@ -10,10 +10,12 @@ import {
 } from '@/data/mockData';
 import {
   uploadImageToSupabase,
+  uploadVideoToSupabase,
   saveArticleToSupabase,
   deleteArticleFromSupabase,
   getLocations,
 } from '@/lib/supabase/api';
+import { parseYouTubeUrl } from '@/lib/video';
 import { getCurrentEditorUser, DEFAULT_AUTHOR_NAME } from '@/lib/auth';
 import { LOCATIONS_CATALOG } from '@/data/locationsData';
 import { LocationCombobox } from '@/components/admin/LocationCombobox';
@@ -40,6 +42,8 @@ import {
   Smartphone,
   ListOrdered,
   X,
+  Video,
+  Link2,
 } from 'lucide-react';
 
 const LAYOUT_TEMPLATES: {
@@ -160,6 +164,13 @@ export function ArticleEditorForm({ initialArticle, isNew = false }: ArticleEdit
   const [inlineImageCaption, setInlineImageCaption] = useState('');
   const [uploadingInlineImage, setUploadingInlineImage] = useState(false);
   const [inlineUploadError, setInlineUploadError] = useState<string | null>(null);
+  const [showInlineVideoPanel, setShowInlineVideoPanel] = useState(false);
+  const [inlineVideoMode, setInlineVideoMode] = useState<'youtube' | 'upload'>('youtube');
+  const [inlineYoutubeUrl, setInlineYoutubeUrl] = useState('');
+  const [inlineUploadedVideoUrl, setInlineUploadedVideoUrl] = useState('');
+  const [inlineVideoCaption, setInlineVideoCaption] = useState('');
+  const [uploadingInlineVideo, setUploadingInlineVideo] = useState(false);
+  const [inlineVideoError, setInlineVideoError] = useState<string | null>(null);
   const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
 
   // Locations state
@@ -331,6 +342,52 @@ export function ArticleEditorForm({ initialArticle, isNew = false }: ArticleEdit
     setInlineUploadError(null);
     setShowInlineImagePanel(false);
     setFeedback({ type: 'success', message: 'Foto ingevoegd in de artikeltekst.' });
+  };
+
+  const parsedInlineYoutube = inlineYoutubeUrl.trim() ? parseYouTubeUrl(inlineYoutubeUrl) : null;
+  const isYoutubeUrlInvalid =
+    inlineVideoMode === 'youtube' && inlineYoutubeUrl.trim().length > 0 && !parsedInlineYoutube;
+
+  const resetInlineVideoPanel = () => {
+    setShowInlineVideoPanel(false);
+    setInlineYoutubeUrl('');
+    setInlineUploadedVideoUrl('');
+    setInlineVideoCaption('');
+    setInlineVideoError(null);
+  };
+
+  // Inline local video upload handler (max 50 MB)
+  const handleInlineVideoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingInlineVideo(true);
+    setInlineVideoError(null);
+    setFeedback(null);
+
+    try {
+      const publicUrl = await uploadVideoToSupabase(file);
+      setInlineUploadedVideoUrl(publicUrl);
+    } catch (err: any) {
+      console.warn('Inline video upload error:', err);
+      setInlineUploadedVideoUrl('');
+      setInlineVideoError(
+        err?.message || 'Upload naar Supabase Storage is mislukt. Gebruik een MP4, WebM of MOV bestand (max. 50 MB).'
+      );
+    } finally {
+      setUploadingInlineVideo(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleConfirmInsertInlineVideo = () => {
+    const targetUrl =
+      inlineVideoMode === 'youtube' ? parsedInlineYoutube?.canonicalUrl : inlineUploadedVideoUrl;
+    if (!targetUrl) return;
+    const cleanCaption = inlineVideoCaption.trim().replace(/[\[\]]/g, '');
+    insertAtCursor(`\n\n::video[${cleanCaption}](${targetUrl})\n\n`);
+    resetInlineVideoPanel();
+    setFeedback({ type: 'success', message: 'Video ingevoegd in de artikeltekst.' });
   };
 
   // Content formatting toolbar (cursor-aware)
@@ -749,7 +806,10 @@ export function ArticleEditorForm({ initialArticle, isNew = false }: ArticleEdit
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowInlineImagePanel((prev) => !prev)}
+                    onClick={() => {
+                      setShowInlineImagePanel((prev) => !prev);
+                      setShowInlineVideoPanel(false);
+                    }}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${showInlineImagePanel
                       ? 'bg-zinc-900 text-white'
                       : 'hover:bg-white text-zinc-700 hover:text-zinc-900'
@@ -758,6 +818,21 @@ export function ArticleEditorForm({ initialArticle, isNew = false }: ArticleEdit
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
                     <span>Foto</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowInlineVideoPanel((prev) => !prev);
+                      setShowInlineImagePanel(false);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${showInlineVideoPanel
+                      ? 'bg-zinc-900 text-white'
+                      : 'hover:bg-white text-zinc-700 hover:text-zinc-900'
+                      }`}
+                    title="Video invoegen op cursorpositie (YouTube of lokaal)"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>Video</span>
                   </button>
                   {template === 'listicle' && (
                     <button
@@ -870,6 +945,195 @@ export function ArticleEditorForm({ initialArticle, isNew = false }: ArticleEdit
                 </div>
               )}
 
+              {/* Inline Video Panel (YouTube or Local Upload) */}
+              {showInlineVideoPanel && (
+                <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-zinc-900">
+                        Video invoegen in artikeltekst
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        Voeg een YouTube-link toe of upload een lokaal filmpje op de huidige cursorpositie.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={resetInlineVideoPanel}
+                      aria-label="Sluiten"
+                      className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/70 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Mode switcher: YouTube vs Lokaal filmpje */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInlineVideoMode('youtube');
+                        setInlineVideoError(null);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${inlineVideoMode === 'youtube'
+                        ? 'bg-zinc-900 border-zinc-900 text-white'
+                        : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-white'
+                        }`}
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      <span>YouTube link</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInlineVideoMode('upload');
+                        setInlineVideoError(null);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${inlineVideoMode === 'upload'
+                        ? 'bg-zinc-900 border-zinc-900 text-white'
+                        : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-white'
+                        }`}
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Lokaal filmpje</span>
+                    </button>
+                  </div>
+
+                  {inlineVideoError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{inlineVideoError}</span>
+                    </div>
+                  )}
+
+                  {inlineVideoMode === 'youtube' ? (
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                          YouTube URL
+                        </label>
+                        <input
+                          type="url"
+                          value={inlineYoutubeUrl}
+                          onChange={(e) => setInlineYoutubeUrl(e.target.value)}
+                          placeholder="https://www.youtube.com/watch?v=... of https://youtu.be/..."
+                          className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#FF4F00]"
+                        />
+                        {isYoutubeUrlInvalid && (
+                          <p className="text-[11px] text-rose-600 mt-1">
+                            Voer een geldige YouTube-link in (bijv. youtube.com/watch?v=..., youtu.be/... of youtube.com/shorts/...).
+                          </p>
+                        )}
+                      </div>
+
+                      {parsedInlineYoutube && (
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                          <div className="sm:col-span-5">
+                            <div
+                              className={`relative rounded-xl overflow-hidden bg-black border border-zinc-200 ${parsedInlineYoutube.isShort
+                                ? 'aspect-[9/16] max-h-56 mx-auto'
+                                : 'aspect-video w-full'
+                                }`}
+                            >
+                              <iframe
+                                src={parsedInlineYoutube.embedUrl}
+                                title="Voorvertoning YouTube video"
+                                className="w-full h-full"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                              />
+                            </div>
+                          </div>
+                          <div className="sm:col-span-7 space-y-3">
+                            <div>
+                              <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                                Bijschrift (optioneel)
+                              </label>
+                              <input
+                                type="text"
+                                value={inlineVideoCaption}
+                                onChange={(e) => setInlineVideoCaption(e.target.value)}
+                                placeholder="Bijv. Sfeerimpressie van het festival"
+                                className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#FF4F00]"
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={handleConfirmInsertInlineVideo}
+                                className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
+                              >
+                                Video invoegen in tekst
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : inlineUploadedVideoUrl ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                      <div className="sm:col-span-5 relative aspect-video rounded-xl overflow-hidden bg-black border border-zinc-200">
+                        <video
+                          src={inlineUploadedVideoUrl}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <div className="sm:col-span-7 space-y-3">
+                        <div>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                            Bijschrift (optioneel)
+                          </label>
+                          <input
+                            type="text"
+                            value={inlineVideoCaption}
+                            onChange={(e) => setInlineVideoCaption(e.target.value)}
+                            placeholder="Bijv. Kijkje achter de schermen"
+                            className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#FF4F00]"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleConfirmInsertInlineVideo}
+                            className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            Video invoegen in tekst
+                          </button>
+                          <label className="px-3 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer transition-colors">
+                            <span>{uploadingInlineVideo ? 'Uploaden...' : 'Ander filmpje'}</span>
+                            <input
+                              type="file"
+                              accept="video/mp4,video/webm,video/quicktime,video/ogg,video/x-m4v,.mp4,.webm,.mov,.m4v"
+                              onChange={handleInlineVideoFileChange}
+                              disabled={uploadingInlineVideo}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col sm:flex-row items-center justify-center gap-2.5 py-5 px-4 rounded-xl border-2 border-dashed border-zinc-300 hover:border-[#FF4F00] bg-white cursor-pointer transition-colors text-center">
+                      <Upload className="w-5 h-5 text-[#FF4F00] shrink-0" />
+                      <span className="text-xs font-bold text-zinc-800">
+                        {uploadingInlineVideo ? 'Bezig met uploaden...' : 'Klik om een filmpje te uploaden'}
+                      </span>
+                      <span className="text-[11px] text-zinc-500">(MP4, WebM of MOV · max. 50 MB)</span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime,video/ogg,video/x-m4v,.mp4,.webm,.mov,.m4v"
+                        onChange={handleInlineVideoFileChange}
+                        disabled={uploadingInlineVideo}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+
               <textarea
                 ref={contentTextareaRef}
                 value={content}
@@ -878,8 +1142,8 @@ export function ArticleEditorForm({ initialArticle, isNew = false }: ArticleEdit
                 rows={14}
                 placeholder={
                   template === 'listicle'
-                    ? 'Begin met een korte intro en gebruik ### 1. Naam van de plek voor elk genummerd item. Klik op Foto om per item een afbeelding in te voegen...'
-                    : 'Schrijf hier het volledige artikelverhaal. Gebruik ### voor tussenkopjes en de knop Foto voor beelden in de tekst...'
+                    ? 'Begin met een korte intro en gebruik ### 1. Naam van de plek voor elk genummerd item. Klik op Foto of Video om per item media in te voegen...'
+                    : 'Schrijf hier het volledige artikelverhaal. Gebruik ### voor tussenkopjes en de knoppen Foto of Video voor media in de tekst...'
                 }
                 className="w-full p-4 bg-zinc-50 border border-zinc-200 rounded-2xl text-sm font-sans focus:outline-none focus:ring-2 focus:ring-[#FF4F00] focus:bg-white leading-relaxed"
               />

@@ -10,7 +10,11 @@ import {
 // Helper to sanitize html string to plain text for excerpts
 function cleanHtml(html: string): string {
   if (!html) return '';
-  return html.replace(/<[^>]*>/g, '').replace(/\[[^\]]*\]/g, '').trim();
+  return html
+    .replace(/::video\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .trim();
 }
 
 function resolveMediaImage(url?: string | null): string {
@@ -556,6 +560,84 @@ export async function uploadImageToSupabase(
     });
 
   if (uploadError) {
+    throw new Error(`Upload naar Supabase mislukt: ${uploadError.message}`);
+  }
+
+  const { data } = supabase.storage.from('media').getPublicUrl(filePath);
+  return data.publicUrl;
+}
+
+const ALLOWED_VIDEO_MIME_TYPES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/ogg',
+  'video/x-m4v',
+]);
+
+const VIDEO_MIME_TO_EXT: Record<string, string> = {
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+  'video/ogg': 'ogv',
+  'video/x-m4v': 'm4v',
+};
+
+const VIDEO_EXT_TO_MIME: Record<string, string> = {
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  ogv: 'video/ogg',
+  ogg: 'video/ogg',
+  m4v: 'video/x-m4v',
+};
+
+export const MAX_VIDEO_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase media bucket limit)
+
+export interface UploadVideoOptions {
+  folder?: string;
+}
+
+export async function uploadVideoToSupabase(
+  file: File,
+  options: UploadVideoOptions = {}
+): Promise<string> {
+  const supabase = createClient();
+
+  const rawExt = file.name.split('.').pop()?.toLowerCase() || '';
+  const contentType =
+    (file.type && ALLOWED_VIDEO_MIME_TYPES.has(file.type) ? file.type : VIDEO_EXT_TO_MIME[rawExt]) || '';
+
+  if (!contentType || !ALLOWED_VIDEO_MIME_TYPES.has(contentType)) {
+    throw new Error('Alleen MP4, WebM, MOV of M4V videobestanden worden ondersteund.');
+  }
+
+  if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1).replace('.', ',');
+    throw new Error(
+      `Dit filmpje is te groot (${sizeMb} MB). De maximale bestandsgrootte is 50 MB; gebruik voor grotere video's een YouTube-link.`
+    );
+  }
+
+  const safeExt = VIDEO_MIME_TO_EXT[contentType] || 'mp4';
+  const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${safeExt}`;
+  const cleanFolder = (options.folder ?? 'videos').replace(/^\/+|\/+$/g, '');
+  const filePath = cleanFolder ? `uploads/${cleanFolder}/${fileName}` : `uploads/${fileName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('media')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType,
+    });
+
+  if (uploadError) {
+    if (/mime/i.test(uploadError.message || '')) {
+      throw new Error(
+        'Video-uploads zijn nog niet ingeschakeld op de Supabase media-bucket. Voer eerst de storage-migratie uit.'
+      );
+    }
     throw new Error(`Upload naar Supabase mislukt: ${uploadError.message}`);
   }
 

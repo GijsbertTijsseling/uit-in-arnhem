@@ -1,4 +1,5 @@
 import type { LayoutTemplate } from '@/types';
+import { parseYouTubeUrl } from '@/lib/video';
 
 /**
  * Helper function to safely strip a <div> and all its nested children
@@ -40,6 +41,29 @@ function escapeHtmlAttr(value: string): string {
 function isSafeMediaUrl(url: string): boolean {
   const trimmed = url.trim();
   return /^(?:https?:\/\/|\/|blob:)/i.test(trimmed);
+}
+
+function renderVideoFigure(rawUrl: string, rawCaption: string, fallbackTitle: string): string {
+  const trimmedUrl = rawUrl.trim();
+  if (!trimmedUrl) return '';
+
+  const caption = rawCaption.trim();
+  const safeTitle = escapeHtmlAttr(caption || fallbackTitle || 'Video');
+  const figcaptionHtml = caption
+    ? `<figcaption class="text-xs text-ink-muted mt-2.5 text-center leading-relaxed">${escapeHtmlAttr(caption)}</figcaption>`
+    : '';
+
+  const yt = parseYouTubeUrl(trimmedUrl);
+  if (yt) {
+    const frameClass = yt.isShort
+      ? 'aspect-[9/16] max-w-[360px] w-full mx-auto rounded-2xl overflow-hidden shadow-card border border-border-warm/60 bg-black'
+      : 'aspect-video w-full rounded-2xl overflow-hidden shadow-card border border-border-warm/60 bg-black';
+    return `\n\n<figure class="my-8 flex flex-col items-center"><div class="${frameClass}"><iframe class="w-full h-full" src="${escapeHtmlAttr(yt.embedUrl)}" title="${safeTitle}" frameborder="0" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>${figcaptionHtml}</figure>\n\n`;
+  }
+
+  if (!isSafeMediaUrl(trimmedUrl)) return '';
+  const safeUrl = escapeHtmlAttr(trimmedUrl);
+  return `\n\n<figure class="my-8 flex flex-col items-center"><div class="w-full rounded-2xl overflow-hidden shadow-card border border-border-warm/60 bg-black"><video src="${safeUrl}" controls playsinline preload="metadata" class="w-full max-h-[600px] block mx-auto">Je browser ondersteunt het afspelen van deze video niet.</video></div>${figcaptionHtml}</figure>\n\n`;
 }
 
 function renderListicleHeading(rawText: string, index: number): string {
@@ -146,6 +170,19 @@ export function formatRichContent(
       listicleIndex += 1;
       return renderListicleHeading(plainText, listicleIndex);
     });
+  }
+
+  // Convert custom video embeds: ::video[caption](url) -> YouTube iframe or HTML5 <video>
+  content = content.replace(/::video\[([^\]]*)\]\(([^)\s]+)\)/g, (_match, rawCaption: string, rawUrl: string) => {
+    return renderVideoFigure(rawUrl, rawCaption, title);
+  });
+
+  // Convert standalone YouTube URLs placed on their own line (markdown content)
+  if (!isLegacyHtml) {
+    content = content.replace(
+      /^[ \t]*(https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?[^\s]+|shorts\/[^\s]+|embed\/[^\s]+|live\/[^\s]+)|youtu\.be\/[^\s]+))[ \t]*$/gm,
+      (_match, rawUrl: string) => renderVideoFigure(rawUrl, '', title)
+    );
   }
 
   // Convert markdown images: ![caption](url) -> responsive <figure>
