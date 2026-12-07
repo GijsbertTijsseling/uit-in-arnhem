@@ -53,7 +53,7 @@ export function EventCard({ event }: EventCardProps) {
               src={event.hero_image_url || '/logo.png'}
               alt=""
               fill
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              sizes="(max-width: 768px) 100vw, 400px"
               className="object-fill blur-2xl scale-115 opacity-80 brightness-105 saturate-110 transition-transform duration-500 group-hover:scale-125"
               aria-hidden="true"
             />
@@ -66,7 +66,7 @@ export function EventCard({ event }: EventCardProps) {
           src={event.hero_image_url || '/logo.png'}
           alt={event.title}
           fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          sizes="(max-width: 768px) 100vw, 400px"
           onLoad={(e) => {
             if (isLogoFallback) return;
             const img = e.currentTarget;
