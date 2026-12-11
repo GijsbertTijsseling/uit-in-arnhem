@@ -157,6 +157,13 @@ export function PublicEventSubmissionForm() {
         endIso = new Date(endDateTimeString).toISOString();
       }
 
+      const rawTicketUrl = ticketUrl.trim();
+      const normalizedTicketUrl = rawTicketUrl
+        ? /^https?:\/\//i.test(rawTicketUrl)
+          ? rawTicketUrl
+          : `https://${rawTicketUrl}`
+        : undefined;
+
       const payload = {
         title: title.trim(),
         category,
@@ -168,7 +175,7 @@ export function PublicEventSubmissionForm() {
         location_id: selectedLocation?.id || null,
         price_type: priceType,
         price_from: priceType === 'paid' && priceFrom !== '' ? Number(priceFrom) : 0,
-        ticket_url: ticketUrl.trim() || undefined,
+        ticket_url: normalizedTicketUrl,
         hero_image_url: heroImage.trim() || '/logo.png',
         short_description: shortDesc.trim(),
         full_description: fullDesc.trim() || shortDesc.trim(),
@@ -558,10 +565,11 @@ export function PublicEventSubmissionForm() {
             Ticket of Website URL <span className="text-zinc-400 font-normal">(optioneel)</span>
           </label>
           <input
-            type="url"
+            type="text"
+            inputMode="url"
             value={ticketUrl}
             onChange={(e) => setTicketUrl(e.target.value)}
-            placeholder="https://jouwevenement.nl of ticketshop link"
+            placeholder="https://jouwevenement.nl of www.jouwevenement.nl"
             className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-[#FF4F00] focus:bg-white"
           />
         </div>
