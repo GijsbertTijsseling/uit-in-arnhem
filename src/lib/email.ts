@@ -128,7 +128,7 @@ function renderEmailLayout({
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FDFCFA;padding:32px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#FFFFFF;border:1px solid #E7E4DF;border-radius:16px;overflow:hidden;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#FFFFFF;border:1px solid #E7E4DF;border-collapse:separate;border-spacing:0;border-radius:16px;overflow:hidden;">
             <!-- Oranje accentlijn -->
             <tr>
               <td style="height:4px;background-color:#FF4F00;font-size:0;line-height:0;">&nbsp;</td>
@@ -151,7 +151,7 @@ function renderEmailLayout({
 
             <!-- Titel & intro -->
             <tr>
-              <td style="padding:28px 32px 22px;background-color:#FAF9F6;border-bottom:1px solid #E7E4DF;">
+              <td style="padding:28px 32px 22px;background-color:#FFFFFF;border-bottom:1px solid #E7E4DF;">
                 <h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#121212;">
                   ${escapeHtml(heading)}
                 </h1>
@@ -330,7 +330,7 @@ export async function sendEventSubmissionNotification(
       }
     </div>
 
-    <div style="margin-top:18px;padding:18px 20px;background-color:#F5F3F0;border-radius:12px;">
+    <div style="margin-top:16px;padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
       <p style="margin:0 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6B6761;">
         Contactgegevens indiener
       </p>
@@ -442,7 +442,7 @@ export async function sendEventSubmissionConfirmation(
   ];
 
   const bodyHtml = `
-    <div style="padding:20px 22px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
+    <div style="padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
       <p style="margin:0 0 12px;font-size:17px;font-weight:800;color:#121212;">
         ${escapeHtml(event.title)}
       </p>
@@ -474,7 +474,7 @@ export async function sendEventSubmissionConfirmation(
       </table>
     </div>
 
-    <div style="margin-top:24px;padding:18px 20px;background-color:#FFF0E7;border:1px solid #F5D7C6;border-radius:12px;font-size:14px;line-height:1.6;color:#494744;">
+    <div style="margin-top:16px;padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;font-size:14px;line-height:1.6;color:#494744;">
       <p style="margin:0 0 8px;font-weight:700;color:#121212;">Hoe gaat het nu verder?</p>
       <ul style="margin:0;padding-left:18px;">
         <li style="margin-bottom:6px;">Onze redactie bekijkt je aanmelding binnen <strong>1 tot 2 werkdagen</strong>.</li>
