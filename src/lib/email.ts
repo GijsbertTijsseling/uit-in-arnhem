@@ -11,6 +11,7 @@ export interface EventSubmissionEmailData {
   price_type: 'free' | 'paid' | 'donation';
   price_from?: number | null;
   ticket_url?: string;
+  hero_image_url?: string;
   short_description: string;
   full_description?: string;
   contact_name: string;
@@ -78,6 +79,121 @@ function isSafeHttpUrl(url?: string): boolean {
   }
 }
 
+function resolvePublicSiteUrl(siteUrl?: string): string {
+  const raw = (siteUrl || process.env.NEXT_PUBLIC_SITE_URL || 'https://uitinarnhem.nl').replace(
+    /\/+$/,
+    ''
+  );
+  // Voor e-mailclients (logo-afbeelding) nooit localhost gebruiken als fallback
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(raw)) {
+    return 'https://uitinarnhem.nl';
+  }
+  return raw;
+}
+
+interface EmailLayoutOptions {
+  preheader: string;
+  heading: string;
+  intro: string;
+  bodyHtml: string;
+  siteUrl: string;
+  footerNote: string;
+}
+
+function renderEmailLayout({
+  preheader,
+  heading,
+  intro,
+  bodyHtml,
+  siteUrl,
+  footerNote,
+}: EmailLayoutOptions): string {
+  const logoUrl = `${siteUrl}/logo.png`;
+  const agendaUrl = `${siteUrl}/agenda`;
+
+  return `
+<!DOCTYPE html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${escapeHtml(heading)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#FDFCFA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#121212;-webkit-font-smoothing:antialiased;">
+    <!-- Verborgen preheader voor inbox-preview -->
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
+      ${escapeHtml(preheader)}
+    </div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FDFCFA;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#FFFFFF;border:1px solid #E7E4DF;border-radius:16px;overflow:hidden;">
+            <!-- Oranje accentlijn -->
+            <tr>
+              <td style="height:4px;background-color:#FF4F00;font-size:0;line-height:0;">&nbsp;</td>
+            </tr>
+
+            <!-- Header met logo -->
+            <tr>
+              <td style="padding:24px 32px 20px;background-color:#FFFFFF;border-bottom:1px solid #E7E4DF;">
+                <a href="${escapeHtml(siteUrl)}" style="text-decoration:none;display:inline-block;">
+                  <img
+                    src="${escapeHtml(logoUrl)}"
+                    alt="Uit in Arnhem"
+                    width="136"
+                    height="48"
+                    style="display:block;border:0;height:auto;max-width:136px;"
+                  />
+                </a>
+              </td>
+            </tr>
+
+            <!-- Titel & intro -->
+            <tr>
+              <td style="padding:28px 32px 22px;background-color:#FAF9F6;border-bottom:1px solid #E7E4DF;">
+                <h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-0.02em;color:#121212;">
+                  ${escapeHtml(heading)}
+                </h1>
+                <p style="margin:10px 0 0;font-size:15px;line-height:1.55;color:#494744;">
+                  ${escapeHtml(intro)}
+                </p>
+              </td>
+            </tr>
+
+            <!-- Hoofdinhoud -->
+            <tr>
+              <td style="padding:28px 32px 32px;background-color:#FFFFFF;">
+                ${bodyHtml}
+              </td>
+            </tr>
+
+            <!-- Donkere footer in huisstijl -->
+            <tr>
+              <td style="padding:24px 32px;background-color:#121212;color:#D8D4CD;">
+                <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#FFFFFF;">
+                  Uit in Arnhem
+                </p>
+                <p style="margin:0 0 14px;font-size:12px;line-height:1.6;color:#A8A39B;">
+                  ${escapeHtml(footerNote)}
+                </p>
+                <p style="margin:0;font-size:12px;line-height:1.6;">
+                  <a href="${escapeHtml(agendaUrl)}" style="color:#FFFFFF;text-decoration:underline;">Uitagenda</a>
+                  <span style="color:#6B6761;padding:0 8px;">&middot;</span>
+                  <a href="${escapeHtml(siteUrl)}" style="color:#FFFFFF;text-decoration:underline;">uitinarnhem.nl</a>
+                  <span style="color:#6B6761;padding:0 8px;">&middot;</span>
+                  <a href="mailto:redactie@uitinarnhem.nl" style="color:#FF4F00;text-decoration:underline;">redactie@uitinarnhem.nl</a>
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`.trim();
+}
+
 export async function sendEventSubmissionNotification(
   event: EventSubmissionEmailData
 ): Promise<EmailSendResult> {
@@ -98,11 +214,7 @@ export async function sendEventSubmissionNotification(
     return { sent: false, skipped: true, error: 'EDITORIAL_NOTIFICATION_EMAIL missing' };
   }
 
-  const baseUrl = (
-    event.siteUrl ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    'https://uitinarnhem.nl'
-  ).replace(/\/+$/, '');
+  const baseUrl = resolvePublicSiteUrl(event.siteUrl);
   const reviewUrl = `${baseUrl}/admin/agenda`;
 
   const startFormatted = formatDateTimeNl(event.start_date);
@@ -116,6 +228,9 @@ export async function sendEventSubmissionNotification(
   const hasExtraDescription =
     Boolean(event.full_description?.trim()) &&
     event.full_description!.trim() !== event.short_description.trim();
+
+  const previewImageUrl =
+    event.hero_image_url && isSafeHttpUrl(event.hero_image_url) ? event.hero_image_url : null;
 
   const subject = `Nieuwe evenement-inzending ter review: ${event.title}`;
 
@@ -143,112 +258,113 @@ export async function sendEventSubmissionNotification(
     `Beoordeel deze inzending in het CMS: ${reviewUrl}`,
   ];
 
-  const html = `
-<!DOCTYPE html>
-<html lang="nl">
-  <body style="margin:0;padding:24px;background-color:#FDFCFA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#121212;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background-color:#FFFFFF;border:1px solid #E7E4DF;border-radius:16px;overflow:hidden;">
+  const bodyHtml = `
+    ${
+      previewImageUrl
+        ? `<div style="margin:0 0 22px;">
+            <img
+              src="${escapeHtml(previewImageUrl)}"
+              alt="${escapeHtml(event.title)}"
+              width="536"
+              style="display:block;width:100%;max-height:260px;object-fit:cover;border-radius:12px;border:1px solid #E7E4DF;"
+            />
+          </div>`
+        : ''
+    }
+
+    <h2 style="margin:0 0 16px;font-size:20px;line-height:1.3;font-weight:800;color:#121212;">
+      ${escapeHtml(event.title)}
+    </h2>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;line-height:1.55;color:#494744;">
       <tr>
-        <td style="padding:28px 32px;border-bottom:1px solid #E7E4DF;background-color:#FAF9F6;">
-          <p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#FF4F00;">
-            Uit in Arnhem &middot; Redactie
-          </p>
-          <h1 style="margin:0;font-size:22px;line-height:1.3;color:#121212;">
-            Nieuwe evenement-inzending ter review
-          </h1>
-          <p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#494744;">
-            Er is een nieuw evenement aangemeld via het publieke formulier en wacht op redactionele goedkeuring.
-          </p>
-        </td>
+        <td style="padding:8px 0;width:125px;color:#6B6761;vertical-align:top;border-bottom:1px solid #F5F3F0;">Categorie</td>
+        <td style="padding:8px 0;color:#121212;font-weight:600;border-bottom:1px solid #F5F3F0;">${escapeHtml(event.category)}</td>
       </tr>
       <tr>
-        <td style="padding:28px 32px;">
-          <h2 style="margin:0 0 16px;font-size:18px;color:#121212;">
-            ${escapeHtml(event.title)}
-          </h2>
-
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;line-height:1.5;color:#494744;">
-            <tr>
-              <td style="padding:8px 0;width:130px;color:#6B6761;vertical-align:top;">Categorie</td>
-              <td style="padding:8px 0;color:#121212;font-weight:600;">${escapeHtml(event.category)}</td>
-            </tr>
-            <tr>
-              <td style="padding:8px 0;color:#6B6761;vertical-align:top;">Start</td>
-              <td style="padding:8px 0;color:#121212;">${escapeHtml(startFormatted)}</td>
-            </tr>
-            ${
-              endFormatted
-                ? `<tr>
-              <td style="padding:8px 0;color:#6B6761;vertical-align:top;">Einde</td>
-              <td style="padding:8px 0;color:#121212;">${escapeHtml(endFormatted)}</td>
-            </tr>`
-                : ''
-            }
-            <tr>
-              <td style="padding:8px 0;color:#6B6761;vertical-align:top;">Locatie</td>
-              <td style="padding:8px 0;color:#121212;">${escapeHtml(locationLabel)}</td>
-            </tr>
-            <tr>
-              <td style="padding:8px 0;color:#6B6761;vertical-align:top;">Toegang</td>
-              <td style="padding:8px 0;color:#121212;">${escapeHtml(priceLabel)}</td>
-            </tr>
-            ${
-              event.ticket_url && isSafeHttpUrl(event.ticket_url)
-                ? `<tr>
-              <td style="padding:8px 0;color:#6B6761;vertical-align:top;">Tickets / info</td>
-              <td style="padding:8px 0;"><a href="${escapeHtml(event.ticket_url)}" style="color:#FF4F00;text-decoration:underline;word-break:break-all;">${escapeHtml(event.ticket_url)}</a></td>
-            </tr>`
-                : ''
-            }
-          </table>
-
-          <div style="margin-top:20px;padding:16px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
-            <p style="margin:0 0 6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B6761;">
-              Korte omschrijving
-            </p>
-            <p style="margin:0;font-size:14px;line-height:1.6;color:#121212;white-space:pre-line;">
-              ${escapeHtml(event.short_description)}
-            </p>
-            ${
-              hasExtraDescription
-                ? `<p style="margin:14px 0 6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B6761;">
-              Volledige omschrijving
-            </p>
-            <p style="margin:0;font-size:14px;line-height:1.6;color:#494744;white-space:pre-line;">
-              ${escapeHtml(event.full_description!)}
-            </p>`
-                : ''
-            }
-          </div>
-
-          <div style="margin-top:20px;padding:16px;background-color:#F5F3F0;border-radius:12px;">
-            <p style="margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B6761;">
-              Contactgegevens indiener
-            </p>
-            <p style="margin:0;font-size:14px;line-height:1.6;color:#121212;">
-              <strong>${escapeHtml(event.contact_name)}</strong><br />
-              <a href="mailto:${escapeHtml(event.contact_email)}" style="color:#FF4F00;text-decoration:underline;">${escapeHtml(event.contact_email)}</a>
-              ${event.contact_phone ? `<br />${escapeHtml(event.contact_phone)}` : ''}
-            </p>
-            ${
-              event.submission_notes
-                ? `<p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#494744;white-space:pre-line;">
-              <strong>Opmerking:</strong> ${escapeHtml(event.submission_notes)}
-            </p>`
-                : ''
-            }
-          </div>
-
-          <div style="margin-top:28px;">
-            <a href="${escapeHtml(reviewUrl)}" style="display:inline-block;padding:12px 22px;background-color:#FF4F00;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:10px;">
-              Beoordeel in het CMS
-            </a>
-          </div>
-        </td>
+        <td style="padding:8px 0;color:#6B6761;vertical-align:top;border-bottom:1px solid #F5F3F0;">Start</td>
+        <td style="padding:8px 0;color:#121212;border-bottom:1px solid #F5F3F0;">${escapeHtml(startFormatted)}</td>
       </tr>
+      ${
+        endFormatted
+          ? `<tr>
+        <td style="padding:8px 0;color:#6B6761;vertical-align:top;border-bottom:1px solid #F5F3F0;">Einde</td>
+        <td style="padding:8px 0;color:#121212;border-bottom:1px solid #F5F3F0;">${escapeHtml(endFormatted)}</td>
+      </tr>`
+          : ''
+      }
+      <tr>
+        <td style="padding:8px 0;color:#6B6761;vertical-align:top;border-bottom:1px solid #F5F3F0;">Locatie</td>
+        <td style="padding:8px 0;color:#121212;border-bottom:1px solid #F5F3F0;">${escapeHtml(locationLabel)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;color:#6B6761;vertical-align:top;${event.ticket_url && isSafeHttpUrl(event.ticket_url) ? 'border-bottom:1px solid #F5F3F0;' : ''}">Toegang</td>
+        <td style="padding:8px 0;color:#121212;${event.ticket_url && isSafeHttpUrl(event.ticket_url) ? 'border-bottom:1px solid #F5F3F0;' : ''}">${escapeHtml(priceLabel)}</td>
+      </tr>
+      ${
+        event.ticket_url && isSafeHttpUrl(event.ticket_url)
+          ? `<tr>
+        <td style="padding:8px 0;color:#6B6761;vertical-align:top;">Tickets / info</td>
+        <td style="padding:8px 0;"><a href="${escapeHtml(event.ticket_url)}" style="color:#FF4F00;text-decoration:underline;word-break:break-all;">${escapeHtml(event.ticket_url)}</a></td>
+      </tr>`
+          : ''
+      }
     </table>
-  </body>
-</html>`.trim();
+
+    <div style="margin-top:22px;padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
+      <p style="margin:0 0 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6B6761;">
+        Korte omschrijving
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:#121212;white-space:pre-line;">
+        ${escapeHtml(event.short_description)}
+      </p>
+      ${
+        hasExtraDescription
+          ? `<p style="margin:16px 0 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6B6761;">
+        Volledige omschrijving
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:#494744;white-space:pre-line;">
+        ${escapeHtml(event.full_description!)}
+      </p>`
+          : ''
+      }
+    </div>
+
+    <div style="margin-top:18px;padding:18px 20px;background-color:#F5F3F0;border-radius:12px;">
+      <p style="margin:0 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6B6761;">
+        Contactgegevens indiener
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:#121212;">
+        <strong>${escapeHtml(event.contact_name)}</strong><br />
+        <a href="mailto:${escapeHtml(event.contact_email)}" style="color:#FF4F00;text-decoration:underline;">${escapeHtml(event.contact_email)}</a>
+        ${event.contact_phone ? `<br />${escapeHtml(event.contact_phone)}` : ''}
+      </p>
+      ${
+        event.submission_notes
+          ? `<p style="margin:12px 0 0;font-size:13px;line-height:1.55;color:#494744;white-space:pre-line;">
+        <strong>Opmerking:</strong> ${escapeHtml(event.submission_notes)}
+      </p>`
+          : ''
+      }
+    </div>
+
+    <div style="margin-top:26px;">
+      <a href="${escapeHtml(reviewUrl)}" style="display:inline-block;padding:13px 24px;background-color:#FF4F00;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:10px;">
+        Beoordeel in het CMS
+      </a>
+    </div>
+  `;
+
+  const html = renderEmailLayout({
+    preheader: `Nieuwe inzending: ${event.title} (${startFormatted})`,
+    heading: 'Nieuwe evenement-inzending ter review',
+    intro:
+      'Er is een nieuw evenement aangemeld via het publieke formulier en wacht op redactionele goedkeuring.',
+    bodyHtml,
+    siteUrl: baseUrl,
+    footerNote:
+      'Je ontvangt deze notificatie omdat je e-mailadres is ingesteld voor redactie-meldingen van Uit in Arnhem. Beantwoord deze mail om direct contact op te nemen met de indiener.',
+  });
 
   try {
     const resend = new Resend(apiKey);
@@ -288,11 +404,7 @@ export async function sendEventSubmissionConfirmation(
     return { sent: false, skipped: true, error: 'RESEND_API_KEY missing' };
   }
 
-  const baseUrl = (
-    event.siteUrl ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    'https://uitinarnhem.nl'
-  ).replace(/\/+$/, '');
+  const baseUrl = resolvePublicSiteUrl(event.siteUrl);
   const agendaUrl = `${baseUrl}/agenda`;
 
   const startFormatted = formatDateTimeNl(event.start_date);
@@ -329,82 +441,69 @@ export async function sendEventSubmissionConfirmation(
     'Redactie Uit in Arnhem',
   ];
 
-  const html = `
-<!DOCTYPE html>
-<html lang="nl">
-  <body style="margin:0;padding:24px;background-color:#FDFCFA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#121212;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background-color:#FFFFFF;border:1px solid #E7E4DF;border-radius:16px;overflow:hidden;">
-      <tr>
-        <td style="padding:28px 32px;border-bottom:1px solid #E7E4DF;background-color:#FAF9F6;">
-          <p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#FF4F00;">
-            Uit in Arnhem
-          </p>
-          <h1 style="margin:0;font-size:22px;line-height:1.3;color:#121212;">
-            Bedankt voor je inzending!
-          </h1>
-          <p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#494744;">
-            Hoi ${escapeHtml(event.contact_name)}, we hebben jouw evenement in goede orde ontvangen.
-          </p>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:28px 32px;">
-          <div style="padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
-            <p style="margin:0 0 10px;font-size:16px;font-weight:700;color:#121212;">
-              ${escapeHtml(event.title)}
-            </p>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;line-height:1.5;color:#494744;">
-              <tr>
-                <td style="padding:4px 0;width:110px;color:#6B6761;vertical-align:top;">Categorie</td>
-                <td style="padding:4px 0;color:#121212;">${escapeHtml(event.category)}</td>
-              </tr>
-              <tr>
-                <td style="padding:4px 0;color:#6B6761;vertical-align:top;">Start</td>
-                <td style="padding:4px 0;color:#121212;">${escapeHtml(startFormatted)}</td>
-              </tr>
-              ${
-                endFormatted
-                  ? `<tr>
-                <td style="padding:4px 0;color:#6B6761;vertical-align:top;">Einde</td>
-                <td style="padding:4px 0;color:#121212;">${escapeHtml(endFormatted)}</td>
-              </tr>`
-                  : ''
-              }
-              <tr>
-                <td style="padding:4px 0;color:#6B6761;vertical-align:top;">Locatie</td>
-                <td style="padding:4px 0;color:#121212;">${escapeHtml(locationLabel)}</td>
-              </tr>
-              <tr>
-                <td style="padding:4px 0;color:#6B6761;vertical-align:top;">Toegang</td>
-                <td style="padding:4px 0;color:#121212;">${escapeHtml(priceLabel)}</td>
-              </tr>
-            </table>
-          </div>
+  const bodyHtml = `
+    <div style="padding:20px 22px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
+      <p style="margin:0 0 12px;font-size:17px;font-weight:800;color:#121212;">
+        ${escapeHtml(event.title)}
+      </p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;line-height:1.55;color:#494744;">
+        <tr>
+          <td style="padding:5px 0;width:110px;color:#6B6761;vertical-align:top;">Categorie</td>
+          <td style="padding:5px 0;color:#121212;">${escapeHtml(event.category)}</td>
+        </tr>
+        <tr>
+          <td style="padding:5px 0;color:#6B6761;vertical-align:top;">Start</td>
+          <td style="padding:5px 0;color:#121212;">${escapeHtml(startFormatted)}</td>
+        </tr>
+        ${
+          endFormatted
+            ? `<tr>
+          <td style="padding:5px 0;color:#6B6761;vertical-align:top;">Einde</td>
+          <td style="padding:5px 0;color:#121212;">${escapeHtml(endFormatted)}</td>
+        </tr>`
+            : ''
+        }
+        <tr>
+          <td style="padding:5px 0;color:#6B6761;vertical-align:top;">Locatie</td>
+          <td style="padding:5px 0;color:#121212;">${escapeHtml(locationLabel)}</td>
+        </tr>
+        <tr>
+          <td style="padding:5px 0;color:#6B6761;vertical-align:top;">Toegang</td>
+          <td style="padding:5px 0;color:#121212;">${escapeHtml(priceLabel)}</td>
+        </tr>
+      </table>
+    </div>
 
-          <div style="margin-top:22px;font-size:14px;line-height:1.6;color:#494744;">
-            <p style="margin:0 0 8px;font-weight:700;color:#121212;">Hoe gaat het nu verder?</p>
-            <ul style="margin:0;padding-left:18px;">
-              <li style="margin-bottom:6px;">Onze redactie bekijkt je aanmelding binnen <strong>1 tot 2 werkdagen</strong>.</li>
-              <li style="margin-bottom:6px;">Zodra het evenement is goedgekeurd, staat het direct live in de Arnhemse agenda.</li>
-              <li>Wil je nog iets wijzigen of aanvullen? Beantwoord dan gerust deze e-mail.</li>
-            </ul>
-          </div>
+    <div style="margin-top:24px;padding:18px 20px;background-color:#FFF0E7;border:1px solid #F5D7C6;border-radius:12px;font-size:14px;line-height:1.6;color:#494744;">
+      <p style="margin:0 0 8px;font-weight:700;color:#121212;">Hoe gaat het nu verder?</p>
+      <ul style="margin:0;padding-left:18px;">
+        <li style="margin-bottom:6px;">Onze redactie bekijkt je aanmelding binnen <strong>1 tot 2 werkdagen</strong>.</li>
+        <li style="margin-bottom:6px;">Zodra het evenement is goedgekeurd, staat het direct live in de Arnhemse agenda.</li>
+        <li>Wil je nog iets wijzigen of aanvullen? Beantwoord dan gerust deze e-mail.</li>
+      </ul>
+    </div>
 
-          <div style="margin-top:26px;">
-            <a href="${escapeHtml(agendaUrl)}" style="display:inline-block;padding:12px 22px;background-color:#FF4F00;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:10px;">
-              Bekijk de agenda
-            </a>
-          </div>
+    <div style="margin-top:26px;">
+      <a href="${escapeHtml(agendaUrl)}" style="display:inline-block;padding:13px 24px;background-color:#FF4F00;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:10px;">
+        Bekijk de Uitagenda
+      </a>
+    </div>
 
-          <p style="margin:26px 0 0;font-size:13px;line-height:1.5;color:#6B6761;">
-            Met vriendelijke groet,<br />
-            <strong style="color:#121212;">Redactie Uit in Arnhem</strong>
-          </p>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`.trim();
+    <p style="margin:26px 0 0;font-size:14px;line-height:1.6;color:#494744;">
+      Met vriendelijke groet,<br />
+      <strong style="color:#121212;">Redactie Uit in Arnhem</strong>
+    </p>
+  `;
+
+  const html = renderEmailLayout({
+    preheader: `We hebben jouw evenement "${event.title}" in goede orde ontvangen.`,
+    heading: 'Bedankt voor je inzending!',
+    intro: `Hoi ${event.contact_name}, we hebben jouw aanmelding voor de Arnhemse agenda in goede orde ontvangen.`,
+    bodyHtml,
+    siteUrl: baseUrl,
+    footerNote:
+      'Je ontvangt deze bevestiging omdat je zojuist een evenement hebt aangemeld op uitinarnhem.nl.',
+  });
 
   try {
     const resend = new Resend(apiKey);
@@ -429,4 +528,3 @@ export async function sendEventSubmissionConfirmation(
     return { sent: false, error: message };
   }
 }
-

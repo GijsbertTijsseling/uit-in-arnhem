@@ -268,6 +268,7 @@ export async function POST(req: NextRequest) {
       price_type: priceType,
       price_from: priceFrom,
       ticket_url: ticketUrl,
+      hero_image_url: heroImageUrl,
       short_description: shortDescription,
       full_description: fullDescription,
       contact_name: contactName,
