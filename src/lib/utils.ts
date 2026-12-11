@@ -66,3 +66,57 @@ export function isLogoFallbackImage(url?: string | null): boolean {
     normalized.includes("/logo-placeholder")
   );
 }
+
+const DOMAIN_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+const TLD_REGEX = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/i;
+
+export function normalizeOptionalHttpUrl(
+  raw?: string | null
+): { valid: boolean; url?: string } {
+  if (typeof raw !== "string") return { valid: true, url: undefined };
+  const trimmed = raw.trim();
+  if (!trimmed) return { valid: true, url: undefined };
+
+  // Geen spaties toegestaan in een URL
+  if (/\s/.test(trimmed)) {
+    return { valid: false };
+  }
+
+  let candidate = trimmed;
+  if (candidate.startsWith("//")) {
+    candidate = `https:${candidate}`;
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(candidate)) {
+    // Andere protocollen dan http(s) afwijzen (zoals mailto:, javascript:, ftp:)
+    if (!/^https?:\/\//i.test(candidate)) {
+      return { valid: false };
+    }
+  } else {
+    candidate = `https://${candidate}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { valid: false };
+    }
+
+    const hostname = parsed.hostname.toLowerCase();
+    if (!hostname || !hostname.includes(".") || hostname.startsWith(".") || hostname.endsWith(".")) {
+      return { valid: false };
+    }
+
+    const labels = hostname.split(".");
+    const tld = labels[labels.length - 1];
+    if (!TLD_REGEX.test(tld)) {
+      return { valid: false };
+    }
+
+    if (!labels.every((label) => DOMAIN_LABEL_REGEX.test(label))) {
+      return { valid: false };
+    }
+
+    return { valid: true, url: candidate };
+  } catch {
+    return { valid: false };
+  }
+}

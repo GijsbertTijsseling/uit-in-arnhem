@@ -5,6 +5,7 @@ import {
   sendEventSubmissionConfirmation,
   sendEventSubmissionNotification,
 } from '@/lib/email';
+import { normalizeOptionalHttpUrl } from '@/lib/utils';
 
 export const runtime = 'nodejs';
 
@@ -131,15 +132,14 @@ export async function POST(req: NextRequest) {
       priceType === 'paid' && typeof body.price_from === 'number' && Number.isFinite(body.price_from)
         ? body.price_from
         : 0;
-    const rawTicketUrl =
-      typeof body.ticket_url === 'string' && body.ticket_url.trim()
-        ? body.ticket_url.trim()
-        : undefined;
-    const ticketUrl = rawTicketUrl
-      ? /^https?:\/\//i.test(rawTicketUrl)
-        ? rawTicketUrl
-        : `https://${rawTicketUrl}`
-      : undefined;
+    const parsedTicketUrl = normalizeOptionalHttpUrl(body.ticket_url);
+    if (!parsedTicketUrl.valid) {
+      return NextResponse.json(
+        { error: 'Vul een geldige website- of ticket-URL in (bijv. www.jouwevenement.nl) of laat het veld leeg.' },
+        { status: 400 }
+      );
+    }
+    const ticketUrl = parsedTicketUrl.url;
     const heroImageUrl =
       typeof body.hero_image_url === 'string' && body.hero_image_url.trim()
         ? body.hero_image_url.trim()

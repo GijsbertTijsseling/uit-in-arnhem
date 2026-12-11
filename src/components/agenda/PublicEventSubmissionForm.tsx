@@ -8,6 +8,7 @@ import { EVENT_CATEGORIES } from '@/data/mockData';
 import { LOCATIONS_CATALOG } from '@/data/locationsData';
 import { LocationCombobox } from '@/components/admin/LocationCombobox';
 import { submitPublicEvent, uploadImageToSupabase, getLocations } from '@/lib/supabase/api';
+import { normalizeOptionalHttpUrl } from '@/lib/utils';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import {
   Calendar,
@@ -144,6 +145,12 @@ export function PublicEventSubmissionForm() {
       return;
     }
 
+    const parsedTicketUrl = normalizeOptionalHttpUrl(ticketUrl);
+    if (!parsedTicketUrl.valid) {
+      setErrorMessage('Vul een geldige website- of ticket-URL in (bijv. www.jouwevenement.nl) of laat het veld leeg.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -157,13 +164,6 @@ export function PublicEventSubmissionForm() {
         endIso = new Date(endDateTimeString).toISOString();
       }
 
-      const rawTicketUrl = ticketUrl.trim();
-      const normalizedTicketUrl = rawTicketUrl
-        ? /^https?:\/\//i.test(rawTicketUrl)
-          ? rawTicketUrl
-          : `https://${rawTicketUrl}`
-        : undefined;
-
       const payload = {
         title: title.trim(),
         category,
@@ -175,7 +175,7 @@ export function PublicEventSubmissionForm() {
         location_id: selectedLocation?.id || null,
         price_type: priceType,
         price_from: priceType === 'paid' && priceFrom !== '' ? Number(priceFrom) : 0,
-        ticket_url: normalizedTicketUrl,
+        ticket_url: parsedTicketUrl.url,
         hero_image_url: heroImage.trim() || '/logo.png',
         short_description: shortDesc.trim(),
         full_description: fullDesc.trim() || shortDesc.trim(),
