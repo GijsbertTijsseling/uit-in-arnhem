@@ -911,61 +911,31 @@ export async function submitPublicEvent(event: {
   contact_phone?: string;
   submission_notes?: string;
 }): Promise<{ data: any; error: any }> {
-  const supabase = createClient();
+  try {
+    const response = await fetch('/api/agenda/aanmelden', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(event),
+    });
 
-  // Safe unique slug
-  const baseSlug = (event.title || 'evenement')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
-  const timestamp = Date.now().toString().slice(-5);
-  const slug = `${baseSlug}-${timestamp}`;
+    const result = await response.json().catch(() => null);
 
-  const performances = [
-    {
-      type: 'submission_contact',
-      contact_name: event.contact_name,
-      contact_email: event.contact_email,
-      contact_phone: event.contact_phone || '',
-      submission_notes: event.submission_notes || '',
-      submitted_at: new Date().toISOString(),
+    if (!response.ok) {
+      return {
+        data: null,
+        error: new Error(result?.error || 'Kon het evenement niet versturen.'),
+      };
     }
-  ];
 
-  const categoryId = await resolveEventCategoryId(supabase, event.category);
-
-  const payload: any = {
-    title: event.title,
-    slug,
-    description: event.full_description,
-    short_description: event.short_description,
-    featured_image: event.hero_image_url || '/logo.png',
-    start_date: event.start_date,
-    end_date: event.end_date || null,
-    venue_name: event.venue_name,
-    venue_address: event.venue_address || 'Arnhem',
-    venue_city: event.venue_city || 'Arnhem',
-    location_id: event.location_id || null,
-    ...(categoryId ? { category_id: categoryId } : {}),
-    price_type: event.price_type,
-    price: event.price_from || 0,
-    ticket_url: event.ticket_url || null,
-    status: 'submitted', // ALWAYS submitted for external submissions
-    source: 'external_submission',
-    source_url: event.contact_email,
-    performances,
-    is_highlight: false,
-    is_manually_edited: true,
-  };
-
-  // Omit .select() so anonymous visitors can submit without needing SELECT RLS access on 'submitted' rows
-  const { error } = await supabase
-    .from('events')
-    .insert([payload]);
-
-  return { data: null, error };
+    return { data: result, error: null };
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Netwerkfout bij versturen van aanmelding.'),
+    };
+  }
 }
 
 export async function updateEventStatus(
