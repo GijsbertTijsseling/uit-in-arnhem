@@ -61,11 +61,17 @@ function formatPrice(
   return 'Betaald';
 }
 
+function cleanEnvValue(raw?: string): string {
+  if (!raw) return '';
+  return raw.trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
 function parseRecipientList(raw?: string): string[] {
-  if (!raw) return [];
-  return raw
+  const cleaned = cleanEnvValue(raw);
+  if (!cleaned) return [];
+  return cleaned
     .split(',')
-    .map((email) => email.trim())
+    .map((email) => cleanEnvValue(email))
     .filter(Boolean);
 }
 
@@ -197,10 +203,10 @@ function renderEmailLayout({
 export async function sendEventSubmissionNotification(
   event: EventSubmissionEmailData
 ): Promise<EmailSendResult> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const apiKey = cleanEnvValue(process.env.RESEND_API_KEY);
   const recipients = parseRecipientList(process.env.EDITORIAL_NOTIFICATION_EMAIL);
   const from =
-    process.env.RESEND_FROM_EMAIL?.trim() || 'Uit in Arnhem <redactie@uitinarnhem.nl>';
+    cleanEnvValue(process.env.RESEND_FROM_EMAIL) || 'Uit in Arnhem <redactie@uitinarnhem.nl>';
 
   if (!apiKey) {
     console.warn('[email] RESEND_API_KEY is niet ingesteld; notificatiemail overgeslagen.');
@@ -393,9 +399,9 @@ export async function sendEventSubmissionNotification(
 export async function sendEventSubmissionConfirmation(
   event: EventSubmissionEmailData
 ): Promise<EmailSendResult> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const apiKey = cleanEnvValue(process.env.RESEND_API_KEY);
   const from =
-    process.env.RESEND_FROM_EMAIL?.trim() || 'Uit in Arnhem <redactie@uitinarnhem.nl>';
+    cleanEnvValue(process.env.RESEND_FROM_EMAIL) || 'Uit in Arnhem <redactie@uitinarnhem.nl>';
   const editorialRecipients = parseRecipientList(process.env.EDITORIAL_NOTIFICATION_EMAIL);
   const replyTo = editorialRecipients[0] || 'redactie@uitinarnhem.nl';
 
