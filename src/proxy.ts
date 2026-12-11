@@ -13,6 +13,7 @@ const PUBLIC_PATHS = new Set([
   '/api/site-access',
   '/robots.txt',
   '/logo.png',
+  '/logo-dark.png',
   '/favicon.ico',
   '/icon.png',
   '/apple-icon.png',
