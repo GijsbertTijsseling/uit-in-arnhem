@@ -431,7 +431,7 @@ export async function sendEventSubmissionConfirmation(
     `Toegang: ${priceLabel}`,
     '',
     'Hoe gaat het nu verder?',
-    '- Onze redactie bekijkt je inzending binnen 1 tot 2 werkdagen.',
+    '- Onze redactie bekijkt je inzending zo snel mogelijk.',
     '- Na goedkeuring verschijnt je evenement direct in de agenda op uitinarnhem.nl.',
     '- Wil je nog iets aanvullen of wijzigen? Beantwoord dan gerust deze e-mail.',
     '',
@@ -477,7 +477,7 @@ export async function sendEventSubmissionConfirmation(
     <div style="margin-top:16px;padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;font-size:14px;line-height:1.6;color:#494744;">
       <p style="margin:0 0 8px;font-weight:700;color:#121212;">Hoe gaat het nu verder?</p>
       <ul style="margin:0;padding-left:18px;">
-        <li style="margin-bottom:6px;">Onze redactie bekijkt je aanmelding binnen <strong>1 tot 2 werkdagen</strong>.</li>
+        <li style="margin-bottom:6px;">Onze redactie bekijkt je aanmelding <strong>zo snel mogelijk</strong>.</li>
         <li style="margin-bottom:6px;">Zodra het evenement is goedgekeurd, staat het direct live in de Arnhemse agenda.</li>
         <li>Wil je nog iets wijzigen of aanvullen? Beantwoord dan gerust deze e-mail.</li>
       </ul>

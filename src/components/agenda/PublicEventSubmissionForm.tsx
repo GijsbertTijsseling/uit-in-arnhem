@@ -228,7 +228,7 @@ export function PublicEventSubmissionForm() {
             Hoe gaat het nu verder?
           </div>
           <ul className="space-y-1.5 list-disc list-inside text-zinc-600">
-            <li>Onze redactie controleert je aanmelding binnen <strong>1 tot 2 werkdagen</strong>.</li>
+            <li>Onze redactie controleert je aanmelding <strong>zo snel mogelijk</strong>.</li>
             <li>Zodra het evenement is goedgekeurd, staat het direct live in de Arnhemse culturele agenda.</li>
             <li>Hebben we nog een vraag over het beeldmateriaal of aanvangstijden? Dan nemen we contact op via <strong>{contactEmail}</strong>.</li>
           </ul>
