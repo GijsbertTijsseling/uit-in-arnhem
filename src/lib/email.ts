@@ -323,9 +323,8 @@ export async function sendEventSubmissionNotification(
   ];
 
   const bodyHtml = `
-    ${
-      previewImageUrl
-        ? `<div style="margin:0 0 22px;">
+    ${previewImageUrl
+      ? `<div style="margin:0 0 22px;">
             <img
               src="${escapeHtml(previewImageUrl)}"
               alt="${escapeHtml(event.title)}"
@@ -333,7 +332,7 @@ export async function sendEventSubmissionNotification(
               style="display:block;width:100%;max-height:260px;object-fit:cover;border-radius:12px;border:1px solid #E7E4DF;"
             />
           </div>`
-        : ''
+      : ''
     }
 
     <h2 class="email-heading" style="margin:0 0 16px;font-size:20px;line-height:1.3;font-weight:800;color:#121212;">
@@ -349,14 +348,13 @@ export async function sendEventSubmissionNotification(
         <td class="email-muted email-row-border" style="padding:8px 0;color:#6B6761;vertical-align:top;border-bottom:1px solid #F5F3F0;">Start</td>
         <td class="email-body email-row-border" style="padding:8px 0;color:#121212;border-bottom:1px solid #F5F3F0;">${escapeHtml(startFormatted)}</td>
       </tr>
-      ${
-        endFormatted
-          ? `<tr>
+      ${endFormatted
+      ? `<tr>
         <td class="email-muted email-row-border" style="padding:8px 0;color:#6B6761;vertical-align:top;border-bottom:1px solid #F5F3F0;">Einde</td>
         <td class="email-body email-row-border" style="padding:8px 0;color:#121212;border-bottom:1px solid #F5F3F0;">${escapeHtml(endFormatted)}</td>
       </tr>`
-          : ''
-      }
+      : ''
+    }
       <tr>
         <td class="email-muted email-row-border" style="padding:8px 0;color:#6B6761;vertical-align:top;border-bottom:1px solid #F5F3F0;">Locatie</td>
         <td class="email-body email-row-border" style="padding:8px 0;color:#121212;border-bottom:1px solid #F5F3F0;">${escapeHtml(locationLabel)}</td>
@@ -365,14 +363,13 @@ export async function sendEventSubmissionNotification(
         <td class="email-muted ${event.ticket_url && isSafeHttpUrl(event.ticket_url) ? 'email-row-border' : ''}" style="padding:8px 0;color:#6B6761;vertical-align:top;${event.ticket_url && isSafeHttpUrl(event.ticket_url) ? 'border-bottom:1px solid #F5F3F0;' : ''}">Toegang</td>
         <td class="email-body ${event.ticket_url && isSafeHttpUrl(event.ticket_url) ? 'email-row-border' : ''}" style="padding:8px 0;color:#121212;${event.ticket_url && isSafeHttpUrl(event.ticket_url) ? 'border-bottom:1px solid #F5F3F0;' : ''}">${escapeHtml(priceLabel)}</td>
       </tr>
-      ${
-        event.ticket_url && isSafeHttpUrl(event.ticket_url)
-          ? `<tr>
+      ${event.ticket_url && isSafeHttpUrl(event.ticket_url)
+      ? `<tr>
         <td class="email-muted" style="padding:8px 0;color:#6B6761;vertical-align:top;">Tickets / info</td>
         <td style="padding:8px 0;"><a href="${escapeHtml(event.ticket_url)}" style="color:#FF4F00;text-decoration:underline;word-break:break-all;">${escapeHtml(event.ticket_url)}</a></td>
       </tr>`
-          : ''
-      }
+      : ''
+    }
     </table>
 
     <div class="email-card" style="margin-top:22px;padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
@@ -382,16 +379,15 @@ export async function sendEventSubmissionNotification(
       <p class="email-body" style="margin:0;font-size:14px;line-height:1.6;color:#121212;white-space:pre-line;">
         ${escapeHtml(event.short_description)}
       </p>
-      ${
-        hasExtraDescription
-          ? `<p class="email-muted" style="margin:16px 0 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6B6761;">
+      ${hasExtraDescription
+      ? `<p class="email-muted" style="margin:16px 0 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6B6761;">
         Volledige omschrijving
       </p>
       <p class="email-body" style="margin:0;font-size:14px;line-height:1.6;color:#494744;white-space:pre-line;">
         ${escapeHtml(event.full_description!)}
       </p>`
-          : ''
-      }
+      : ''
+    }
     </div>
 
     <div class="email-card" style="margin-top:16px;padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
@@ -403,13 +399,12 @@ export async function sendEventSubmissionNotification(
         <a href="mailto:${escapeHtml(event.contact_email)}" style="color:#FF4F00;text-decoration:underline;">${escapeHtml(event.contact_email)}</a>
         ${event.contact_phone ? `<br />${escapeHtml(event.contact_phone)}` : ''}
       </p>
-      ${
-        event.submission_notes
-          ? `<p class="email-body" style="margin:12px 0 0;font-size:13px;line-height:1.55;color:#494744;white-space:pre-line;">
+      ${event.submission_notes
+      ? `<p class="email-body" style="margin:12px 0 0;font-size:13px;line-height:1.55;color:#494744;white-space:pre-line;">
         <strong class="email-heading">Opmerking:</strong> ${escapeHtml(event.submission_notes)}
       </p>`
-          : ''
-      }
+      : ''
+    }
     </div>
 
     <div style="margin-top:26px;">
@@ -519,14 +514,13 @@ export async function sendEventSubmissionConfirmation(
           <td class="email-muted" style="padding:5px 0;color:#6B6761;vertical-align:top;">Start</td>
           <td class="email-body" style="padding:5px 0;color:#121212;">${escapeHtml(startFormatted)}</td>
         </tr>
-        ${
-          endFormatted
-            ? `<tr>
+        ${endFormatted
+      ? `<tr>
           <td class="email-muted" style="padding:5px 0;color:#6B6761;vertical-align:top;">Einde</td>
           <td class="email-body" style="padding:5px 0;color:#121212;">${escapeHtml(endFormatted)}</td>
         </tr>`
-            : ''
-        }
+      : ''
+    }
         <tr>
           <td class="email-muted" style="padding:5px 0;color:#6B6761;vertical-align:top;">Locatie</td>
           <td class="email-body" style="padding:5px 0;color:#121212;">${escapeHtml(locationLabel)}</td>
@@ -589,6 +583,106 @@ export async function sendEventSubmissionConfirmation(
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Onbekende e-mailfout';
     console.error('[email] Onverwachte fout bij versturen bevestigingsmail:', err);
+    return { sent: false, error: message };
+  }
+}
+
+
+export interface ContactFormEmailData {
+  name: string;
+  email: string;
+  subjectLabel: string;
+  message: string;
+  siteUrl?: string;
+}
+
+const CONTACT_RECIPIENT = 'info@uitinarnhem.nl';
+
+export async function sendContactFormEmail(
+  contact: ContactFormEmailData
+): Promise<EmailSendResult> {
+  const apiKey = cleanEnvValue(process.env.RESEND_API_KEY);
+  const from =
+    cleanEnvValue(process.env.RESEND_FROM_EMAIL) || 'Uit in Arnhem <redactie@uitinarnhem.nl>';
+
+  if (!apiKey) {
+    console.warn('[email] RESEND_API_KEY is niet ingesteld; contactbericht overgeslagen.');
+    return { sent: false, skipped: true, error: 'RESEND_API_KEY missing' };
+  }
+
+  const baseUrl = resolvePublicSiteUrl(contact.siteUrl);
+  const emailSubject = `Contactformulier (${contact.subjectLabel}): ${contact.name}`;
+
+  const textLines = [
+    'Nieuw bericht via het contactformulier op uitinarnhem.nl',
+    '',
+    `Naam: ${contact.name}`,
+    `E-mail: ${contact.email}`,
+    `Onderwerp: ${contact.subjectLabel}`,
+    '',
+    'Bericht:',
+    contact.message,
+  ];
+
+  const bodyHtml = `
+    <div class="email-card" style="padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;line-height:1.55;color:#494744;">
+        <tr>
+          <td class="email-muted" style="padding:5px 0;width:110px;color:#6B6761;vertical-align:top;">Naam</td>
+          <td class="email-body" style="padding:5px 0;color:#121212;font-weight:600;">${escapeHtml(contact.name)}</td>
+        </tr>
+        <tr>
+          <td class="email-muted" style="padding:5px 0;color:#6B6761;vertical-align:top;">E-mail</td>
+          <td class="email-body" style="padding:5px 0;color:#121212;">
+            <a href="mailto:${escapeHtml(contact.email)}" style="color:#FF4F00;text-decoration:underline;">${escapeHtml(contact.email)}</a>
+          </td>
+        </tr>
+        <tr>
+          <td class="email-muted" style="padding:5px 0;color:#6B6761;vertical-align:top;">Onderwerp</td>
+          <td class="email-body" style="padding:5px 0;color:#121212;">${escapeHtml(contact.subjectLabel)}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="email-card email-body" style="margin-top:16px;padding:18px 20px;background-color:#FAF9F6;border:1px solid #E7E4DF;border-radius:12px;font-size:14px;line-height:1.65;color:#494744;">
+      <p class="email-heading" style="margin:0 0 8px;font-weight:700;color:#121212;">Bericht</p>
+      <p style="margin:0;white-space:pre-line;">${escapeHtml(contact.message)}</p>
+    </div>
+
+    <p class="email-muted" style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#6B6761;">
+      Je kunt direct op deze e-mail antwoorden om ${escapeHtml(contact.name)} terug te mailen.
+    </p>
+  `;
+
+  const html = renderEmailLayout({
+    preheader: `${contact.name} stuurde een bericht over: ${contact.subjectLabel}`,
+    heading: 'Nieuw bericht via contactformulier',
+    intro: `${contact.name} heeft een bericht verstuurd via het contactformulier op uitinarnhem.nl.`,
+    bodyHtml,
+    siteUrl: baseUrl,
+    footerNote: 'Dit bericht is verstuurd via het contactformulier op uitinarnhem.nl.',
+  });
+
+  try {
+    const resend = new Resend(apiKey);
+    const { data, error } = await resend.emails.send({
+      from,
+      to: [CONTACT_RECIPIENT],
+      replyTo: contact.email,
+      subject: emailSubject,
+      html,
+      text: textLines.join('\n'),
+    });
+
+    if (error) {
+      console.error('[email] Fout bij versturen contactbericht via Resend:', error);
+      return { sent: false, error: error.message || 'Resend error' };
+    }
+
+    return { sent: true, id: data?.id };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Onbekende e-mailfout';
+    console.error('[email] Onverwachte fout bij versturen contactbericht:', err);
     return { sent: false, error: message };
   }
 }

@@ -2,11 +2,17 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Mail, MapPin, Send, PlusCircle, CheckCircle2, MessageSquare, Megaphone, ArrowRight } from 'lucide-react';
+import { Mail, MapPin, Send, PlusCircle, CheckCircle2, MessageSquare, Megaphone, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { TurnstileWidget } from '@/components/ui/TurnstileWidget';
 
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [website, setWebsite] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -14,9 +20,48 @@ export default function ContactPage() {
     message: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...formData,
+          website,
+          turnstileToken,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+
+      if (!res.ok) {
+        setErrorMessage(
+          data.error || 'Het versturen van je bericht is helaas niet gelukt. Probeer het opnieuw.'
+        );
+        setTurnstileResetKey((k) => k + 1);
+        return;
+      }
+
+      setSubmitted(true);
+      setFormData({
+        name: '',
+        email: '',
+        subject: 'tip',
+        message: '',
+      });
+      setTurnstileResetKey((k) => k + 1);
+    } catch {
+      setErrorMessage('Kon geen verbinding maken. Controleer je internet en probeer het opnieuw.');
+      setTurnstileResetKey((k) => k + 1);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -58,6 +103,27 @@ export default function ContactPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
+              {errorMessage && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <input
+                type="text"
+                name="website"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="sr-only"
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2">
@@ -117,9 +183,24 @@ export default function ContactPage() {
                 />
               </div>
 
-              <Button type="submit" variant="primary" size="lg" fullWidth>
-                <Send className="w-4 h-4" />
-                <span>Bericht versturen</span>
+              <TurnstileWidget
+                onTokenChange={setTurnstileToken}
+                action="contact_form"
+                resetKey={turnstileResetKey}
+              />
+
+              <Button type="submit" variant="primary" size="lg" fullWidth disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Bezig met versturen...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>Bericht versturen</span>
+                  </>
+                )}
               </Button>
             </form>
           )}
