@@ -30,6 +30,7 @@ export function Footer() {
   const pathname = usePathname();
   const [email, setEmail] = useState('');
   const [website, setWebsite] = useState('');
+  const [shouldLoadTurnstile, setShouldLoadTurnstile] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -136,7 +137,11 @@ export function Footer() {
                         type="email"
                         value={email}
                         onChange={(e) => {
-                          setEmail(e.target.value);
+                          const nextValue = e.target.value;
+                          setEmail(nextValue);
+                          if (!shouldLoadTurnstile && nextValue.trim().length > 0) {
+                            setShouldLoadTurnstile(true);
+                          }
                           if (errorMessage) setErrorMessage(null);
                         }}
                         placeholder="Je e-mailadres"
@@ -171,7 +176,7 @@ export function Footer() {
                       {errorMessage}
                     </p>
                   )}
-                  {!successMessage && (
+                  {shouldLoadTurnstile && !successMessage && (
                     <TurnstileWidget
                       onTokenChange={setTurnstileToken}
                       action="newsletter_subscribe"
