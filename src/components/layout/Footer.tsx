@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, Check, Lock, Plus } from 'lucide-react';
+import { ArrowRight, Check, Loader2, Lock, Plus } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { TurnstileWidget } from '@/components/ui/TurnstileWidget';
 
 const DISCOVER_LINKS = [
   { label: 'Uitagenda', href: '/agenda' },
@@ -28,17 +29,59 @@ const PLATFORM_LINKS = [
 export function Footer() {
   const pathname = usePathname();
   const [email, setEmail] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [website, setWebsite] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isHome = pathname === '/';
   const hideNewsletterBand =
     pathname?.startsWith('/admin') || pathname === '/login' || pathname === '/register';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
-      setSubmitted(true);
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch('/api/newsletter/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          website,
+          turnstileToken,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        setErrorMessage(
+          data.error || 'Inschrijven is helaas niet gelukt. Probeer het later opnieuw.'
+        );
+        setTurnstileResetKey((k) => k + 1);
+        return;
+      }
+
+      setSuccessMessage(
+        data.message || 'Bedankt! Je bent ingeschreven voor de wekelijkse uittips.'
+      );
       setEmail('');
+    } catch {
+      setErrorMessage('Kon geen verbinding maken. Controleer je internet en probeer het opnieuw.');
+      setTurnstileResetKey((k) => k + 1);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -66,10 +109,13 @@ export function Footer() {
 
               <div className="lg:col-span-6 lg:flex lg:flex-col lg:items-end">
                 <div className="w-full max-w-md space-y-2">
-                  {submitted ? (
-                    <div className="flex items-center gap-2.5 bg-surface border border-border-warm text-ink px-5 py-3.5 rounded-full text-sm font-medium shadow-card">
+                  {successMessage ? (
+                    <div
+                      role="status"
+                      className="flex items-center gap-2.5 bg-surface border border-border-warm text-ink px-5 py-3.5 rounded-full text-sm font-medium shadow-card"
+                    >
                       <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>Bedankt! Je bent ingeschreven voor de wekelijkse uittips.</span>
+                      <span>{successMessage}</span>
                     </div>
                   ) : (
                     <form
@@ -77,19 +123,61 @@ export function Footer() {
                       className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0 rounded-2xl sm:rounded-full p-1.5 bg-surface border border-border-warm shadow-card focus-within:border-ink-muted transition-colors"
                     >
                       <input
+                        type="text"
+                        name="website"
+                        value={website}
+                        onChange={(e) => setWebsite(e.target.value)}
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        className="sr-only"
+                      />
+                      <input
                         type="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (errorMessage) setErrorMessage(null);
+                        }}
                         placeholder="Je e-mailadres"
                         required
+                        disabled={isSubmitting}
                         aria-label="E-mailadres voor nieuwsbrief"
-                        className="flex-1 min-w-0 bg-transparent px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none"
+                        className="flex-1 min-w-0 bg-transparent px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none disabled:opacity-60"
                       />
-                      <Button type="submit" variant="primary" size="md" className="shrink-0">
-                        <span>Inschrijven</span>
-                        <ArrowRight className="w-4 h-4" />
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="md"
+                        disabled={isSubmitting}
+                        className="shrink-0"
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Bezig...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Inschrijven</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </>
+                        )}
                       </Button>
                     </form>
+                  )}
+                  {errorMessage && (
+                    <p role="alert" className="text-xs text-red-600 sm:pl-4">
+                      {errorMessage}
+                    </p>
+                  )}
+                  {!successMessage && (
+                    <TurnstileWidget
+                      onTokenChange={setTurnstileToken}
+                      action="newsletter_subscribe"
+                      resetKey={turnstileResetKey}
+                      className="sm:pl-4"
+                    />
                   )}
                   <p className="text-xs text-ink-muted sm:pl-4">
                     Geen spam. Uitschrijven kan op elk moment met één klik.

@@ -6,6 +6,7 @@ import {
   sendEventSubmissionNotification,
 } from '@/lib/email';
 import { normalizeOptionalHttpUrl } from '@/lib/utils';
+import { getClientIp, verifyTurnstileToken } from '@/lib/turnstile';
 
 export const runtime = 'nodejs';
 
@@ -33,6 +34,8 @@ interface SubmissionPayload {
   contact_email: string;
   contact_phone?: string;
   submission_notes?: string;
+  website?: string;
+  turnstile_token?: string;
 }
 
 function getSupabaseClient() {
@@ -102,6 +105,19 @@ export async function POST(req: NextRequest) {
     } catch {
       return NextResponse.json(
         { error: 'Ongeldig verzoek. Verstuur geldige JSON.' },
+        { status: 400 }
+      );
+    }
+
+    // Eenvoudige honeypot tegen spambots
+    if (typeof body.website === 'string' && body.website.trim().length > 0) {
+      return NextResponse.json({ ok: true, slug: 'submitted' }, { status: 201 });
+    }
+
+    const turnstile = await verifyTurnstileToken(body.turnstile_token, getClientIp(req));
+    if (!turnstile.ok) {
+      return NextResponse.json(
+        { error: turnstile.error || 'Beveiligingscontrole mislukt. Probeer het opnieuw.' },
         { status: 400 }
       );
     }

@@ -10,6 +10,7 @@ import { LocationCombobox } from '@/components/admin/LocationCombobox';
 import { submitPublicEvent, uploadImageToSupabase, getLocations } from '@/lib/supabase/api';
 import { normalizeOptionalHttpUrl } from '@/lib/utils';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { TurnstileWidget } from '@/components/ui/TurnstileWidget';
 import {
   Calendar,
   Clock,
@@ -67,6 +68,9 @@ export function PublicEventSubmissionForm() {
   const [submissionNotes, setSubmissionNotes] = useState('');
 
   // Form states
+  const [website, setWebsite] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
@@ -183,21 +187,29 @@ export function PublicEventSubmissionForm() {
         contact_email: contactEmail.trim(),
         contact_phone: contactPhone.trim() || undefined,
         submission_notes: submissionNotes.trim() || undefined,
+        website,
+        turnstile_token: turnstileToken || undefined,
       };
 
       const { error } = await submitPublicEvent(payload);
 
       if (error) {
         console.error('Submission error:', error);
-        setErrorMessage('Er is iets misgegaan bij het versturen van je aanmelding. Probeer het opnieuw.');
+        setErrorMessage(
+          error.message ||
+            'Er is iets misgegaan bij het versturen van je aanmelding. Probeer het opnieuw.'
+        );
+        setTurnstileResetKey((k) => k + 1);
       } else {
         setSubmittedTitle(title.trim());
         setIsSuccess(true);
+        setTurnstileResetKey((k) => k + 1);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch (err: any) {
       console.error('Error submitting event:', err);
       setErrorMessage(err.message || 'Onverwachte fout opgetreden.');
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -721,6 +733,21 @@ export function PublicEventSubmissionForm() {
       </div>
 
       {/* Submit Button Bar */}
+      <input
+        type="text"
+        name="website"
+        value={website}
+        onChange={(e) => setWebsite(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="sr-only"
+      />
+      <TurnstileWidget
+        onTokenChange={setTurnstileToken}
+        action="event_submission"
+        resetKey={turnstileResetKey}
+      />
       <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-xs text-zinc-500 max-w-md">
           Door te versturen geef je de redactie van Uit in Arnhem toestemming om deze informatie en het beeldmateriaal redactioneel te publiceren.

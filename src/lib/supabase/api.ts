@@ -910,6 +910,8 @@ export async function submitPublicEvent(event: {
   contact_email: string;
   contact_phone?: string;
   submission_notes?: string;
+  website?: string;
+  turnstile_token?: string;
 }): Promise<{ data: any; error: any }> {
   try {
     const response = await fetch('/api/agenda/aanmelden', {
