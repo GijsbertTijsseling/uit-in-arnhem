@@ -207,6 +207,7 @@ export function Footer() {
                     alt="Uit in Arnhem"
                     width={180}
                     height={44}
+                    unoptimized
                     className="h-9 w-auto object-contain object-left transition-opacity group-hover:opacity-80"
                   />
                 </Link>

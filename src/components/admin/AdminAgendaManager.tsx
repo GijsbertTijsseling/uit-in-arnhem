@@ -307,6 +307,7 @@ export function AdminAgendaManager({
                         alt={evt.title}
                         fill
                         sizes="80px"
+                        unoptimized
                         className="object-cover"
                       />
                     </div>
@@ -453,6 +454,7 @@ export function AdminAgendaManager({
                         alt={evt.title}
                         fill
                         sizes="48px"
+                        unoptimized
                         className="object-cover"
                       />
                     </div>
@@ -576,6 +578,7 @@ export function AdminAgendaManager({
                                 alt={evt.title}
                                 fill
                                 sizes="40px"
+                                unoptimized
                                 className="object-cover"
                               />
                             </div>

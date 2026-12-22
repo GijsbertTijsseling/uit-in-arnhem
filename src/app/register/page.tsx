@@ -77,6 +77,8 @@ export default function RegisterPage() {
               src="/logo.png"
               alt="Uit in Arnhem"
               fill
+              sizes="192px"
+              unoptimized
               className="object-contain"
             />
           </div>

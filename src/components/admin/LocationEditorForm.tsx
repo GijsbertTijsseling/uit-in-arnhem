@@ -329,6 +329,7 @@ export function LocationEditorForm({ initialLocation, isNew = false }: LocationE
                     alt={name || 'Locatie preview'}
                     fill
                     sizes="(max-width: 1024px) 100vw, 33vw"
+                    unoptimized
                     className="object-cover"
                   />
                 </div>

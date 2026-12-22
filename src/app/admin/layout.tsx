@@ -113,7 +113,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Mobile Top Bar */}
       <div className="md:hidden bg-[#121212] text-white p-4 flex items-center justify-between border-b border-zinc-800 sticky top-0 z-30">
         <Link href="/admin" className="relative h-8 w-32 brightness-0 invert">
-          <Image src="/logo.png" alt="Uit in Arnhem" fill sizes="128px" className="object-contain" />
+          <Image src="/logo.png" alt="Uit in Arnhem" fill sizes="128px" unoptimized className="object-contain" />
         </Link>
         <button
           type="button"
@@ -145,7 +145,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {/* Logo */}
           <div className="hidden md:block">
             <Link href="/" className="relative h-10 w-44 block brightness-0 invert">
-              <Image src="/logo.png" alt="Uit in Arnhem" fill className="object-contain" />
+              <Image src="/logo.png" alt="Uit in Arnhem" fill sizes="176px" unoptimized className="object-contain" />
             </Link>
             <div className="mt-2 text-[10px] uppercase font-bold tracking-widest text-[#FF4F00]">
               Editorial CMS Studio

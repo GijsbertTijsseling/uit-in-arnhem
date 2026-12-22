@@ -8,6 +8,13 @@ import { EventCard } from '@/components/agenda/EventCard';
 import { ButtonLink } from '@/components/ui/Button';
 import { ChevronLeft, ArrowRight, Share2, Sparkles } from 'lucide-react';
 
+export const revalidate = 300;
+
+// On-demand ISR: cache elke artikelpagina 5 min op de Vercel CDN zonder alle 400+ pagina's tijdens build te renderen
+export function generateStaticParams() {
+  return [];
+}
+
 interface ArticleDetailPageProps {
   params: Promise<{ slug: string }>;
 }

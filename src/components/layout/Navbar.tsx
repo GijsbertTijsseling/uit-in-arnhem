@@ -87,6 +87,7 @@ export function Navbar() {
                   width={150}
                   height={40}
                   priority
+                  unoptimized
                   className="h-8 sm:h-10 w-auto max-w-[140px] sm:max-w-[190px] object-contain object-left transition-transform group-hover:scale-[1.02]"
                 />
               </div>

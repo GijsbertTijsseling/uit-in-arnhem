@@ -1,5 +1,4 @@
-import React from 'react';
-import { redirect } from 'next/navigation';
+import React, { Suspense } from 'react';
 import { getEvents } from '@/lib/supabase/api';
 import { AgendaPageClient } from '@/components/agenda/AgendaPageClient';
 import { ButtonLink } from '@/components/ui/Button';
@@ -10,20 +9,11 @@ export const metadata = {
   description: 'De meest complete cultuur- en uitgaansagenda van Arnhem. Filter op datum, categorie en gratis entree.',
 };
 
-export const revalidate = 60;
+// Statische ISR-cache (5 min): queryparams worden client-side uitgelezen zodat de CDN-cache werkt
+export const revalidate = 300;
 
-interface AgendaPageProps {
-  searchParams: Promise<{ category?: string; filter?: string; page?: string }>;
-}
-
-export default async function AgendaPage({ searchParams }: AgendaPageProps) {
-  const resolvedParams = await searchParams;
-  if (resolvedParams.category?.toLowerCase() === 'film') {
-    redirect('/bioscoopagenda');
-  }
+export default async function AgendaPage() {
   const events = await getEvents();
-  const parsedPage = Number(resolvedParams.page);
-  const defaultPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -51,12 +41,9 @@ export default async function AgendaPage({ searchParams }: AgendaPageProps) {
       </div>
 
       {/* Interactive Client Filter View */}
-      <AgendaPageClient
-        initialEvents={events}
-        defaultCategory={resolvedParams.category || 'all'}
-        defaultFilter={resolvedParams.filter || 'all'}
-        defaultPage={defaultPage}
-      />
+      <Suspense fallback={null}>
+        <AgendaPageClient initialEvents={events} />
+      </Suspense>
     </div>
   );
 }

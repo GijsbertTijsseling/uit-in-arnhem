@@ -240,6 +240,7 @@ export function LayoutTemplateView({ article }: LayoutTemplateViewProps) {
                     src={url}
                     alt={`Foto ${gIdx + 1} bij ${article.title}`}
                     fill
+                    sizes="(max-width: 640px) 100vw, 50vw"
                     className="object-cover hover:scale-105 transition-transform duration-500"
                   />
                 </div>

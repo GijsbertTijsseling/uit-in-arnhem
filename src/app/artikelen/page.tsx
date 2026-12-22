@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { getArticles } from '@/lib/supabase/api';
 import { ArticlesPageClient } from '@/components/articles/ArticlesPageClient';
 
@@ -7,17 +7,11 @@ export const metadata = {
   description: 'Inspirerende gidsen, restaurantrecensies, interviews en cultuurtips over het leven in Arnhem.',
 };
 
-export const revalidate = 60;
+// Statische ISR-cache (5 min): queryparams worden client-side uitgelezen zodat de CDN-cache werkt
+export const revalidate = 300;
 
-interface ArticlesPageProps {
-  searchParams: Promise<{ category?: string; tag?: string; page?: string }>;
-}
-
-export default async function ArticlesPage({ searchParams }: ArticlesPageProps) {
-  const resolvedParams = await searchParams;
+export default async function ArticlesPage() {
   const articles = await getArticles();
-  const parsedPage = Number(resolvedParams.page);
-  const defaultPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -30,12 +24,9 @@ export default async function ArticlesPage({ searchParams }: ArticlesPageProps) 
         </p>
       </div>
 
-      <ArticlesPageClient
-        initialArticles={articles}
-        defaultCategory={resolvedParams.category || 'all'}
-        defaultTag={resolvedParams.tag}
-        defaultPage={defaultPage}
-      />
+      <Suspense fallback={null}>
+        <ArticlesPageClient initialArticles={articles} />
+      </Suspense>
     </div>
   );
 }

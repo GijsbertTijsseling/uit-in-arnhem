@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Article } from '@/types';
 import { ArticleCard } from '@/components/articles/ArticleCard';
 import { Pagination } from '@/components/common/Pagination';
@@ -23,21 +24,27 @@ export function ArticlesPageClient({
   defaultTag,
   defaultPage = 1,
 }: ArticlesPageClientProps) {
+  const searchParams = useSearchParams();
+  const urlCategory = searchParams.get('category') || defaultCategory;
+  const urlTag = searchParams.get('tag') || defaultTag || '';
+  const parsedUrlPage = Number(searchParams.get('page'));
+  const urlPage = Number.isInteger(parsedUrlPage) && parsedUrlPage > 0 ? parsedUrlPage : defaultPage;
+
   const resolveCategory = (cat?: string) =>
     !cat || cat === 'all' ? 'all' : normalizeArticleCategorySlug(cat);
 
-  const [selectedCategory, setSelectedCategory] = useState(() => resolveCategory(defaultCategory));
+  const [selectedCategory, setSelectedCategory] = useState(() => resolveCategory(urlCategory));
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTag, setActiveTag] = useState(defaultTag || '');
-  const [currentPage, setCurrentPage] = useState(defaultPage);
+  const [activeTag, setActiveTag] = useState(urlTag);
+  const [currentPage, setCurrentPage] = useState(urlPage);
   const resultsTopRef = useRef<HTMLDivElement>(null);
 
   // Sync when navigating between /artikelen?category=... links from the navbar
   useEffect(() => {
-    setSelectedCategory(resolveCategory(defaultCategory));
-    setActiveTag(defaultTag || '');
-    setCurrentPage(defaultPage);
-  }, [defaultCategory, defaultTag, defaultPage]);
+    setSelectedCategory(resolveCategory(urlCategory));
+    setActiveTag(urlTag);
+    setCurrentPage(urlPage);
+  }, [urlCategory, urlTag, urlPage]);
 
   // Hide empty categories in the public filter bar (unless currently selected)
   const visibleCategories = useMemo(() => {

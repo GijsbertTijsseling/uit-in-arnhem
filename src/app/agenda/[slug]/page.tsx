@@ -25,6 +25,13 @@ import {
 import { formatDateTime, formatDate, formatTime, formatPrice } from '@/lib/utils';
 import { formatRichContent } from '@/lib/contentRenderer';
 
+export const revalidate = 300;
+
+// On-demand ISR: cache elke eventpagina 5 min op de Vercel CDN zonder alle 800+ pagina's tijdens build te renderen
+export function generateStaticParams() {
+  return [];
+}
+
 interface EventDetailPageProps {
   params: Promise<{ slug: string }>;
 }

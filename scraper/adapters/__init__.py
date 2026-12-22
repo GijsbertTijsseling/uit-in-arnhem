@@ -7,6 +7,10 @@ from scraper.adapters.focus import FocusAdapter
 from scraper.adapters.generic_jsonld import GenericJsonLdAdapter
 from scraper.models import SourceConfig
 
+# LET OP BIJ HET TOEVOEGEN VAN EEN NIEUWE SCRAPER:
+# Vergeet niet het afbeeldingen-domein van de nieuwe bron toe te voegen aan
+# `images.remotePatterns` in `next.config.ts` (en opnieuw te deployen),
+# anders weigert Next.js Image Optimization (`/_next/image`) de foto's met HTTP 400.
 ADAPTER_MAP: Dict[str, Type[BaseAdapter]] = {
     "musis": MusisAdapter,
     "luxor": LuxorAdapter,

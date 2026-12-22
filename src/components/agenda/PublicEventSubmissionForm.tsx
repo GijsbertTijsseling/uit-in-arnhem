@@ -628,6 +628,8 @@ export function PublicEventSubmissionForm() {
                   src={heroImage}
                   alt="Geüploade afbeelding"
                   fill
+                  sizes="(max-width: 768px) 100vw, 640px"
+                  unoptimized
                   className="object-cover"
                 />
               </div>

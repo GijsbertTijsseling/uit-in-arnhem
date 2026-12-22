@@ -166,6 +166,7 @@ export function AdminArticlesTable({
                         alt={article.title}
                         fill
                         sizes="48px"
+                        unoptimized
                         className="object-cover"
                       />
                     </div>
@@ -287,6 +288,7 @@ export function AdminArticlesTable({
                                 alt={article.title}
                                 fill
                                 sizes="40px"
+                                unoptimized
                                 className="object-cover"
                               />
                             </div>

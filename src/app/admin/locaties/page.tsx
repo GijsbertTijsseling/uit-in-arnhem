@@ -85,6 +85,8 @@ export default async function AdminLocationsListPage() {
                             src={loc.featured_image || '/logo.png'}
                             alt={loc.name}
                             fill
+                            sizes="44px"
+                            unoptimized
                             className="object-cover"
                           />
                         </div>

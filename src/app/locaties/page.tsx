@@ -6,6 +6,8 @@ import { MapPin, Building2, Search, ExternalLink, Calendar, ArrowRight } from 'l
 import { getLocations, getEvents } from '@/lib/supabase/api';
 import { ButtonLink } from '@/components/ui/Button';
 
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: 'Culturele Locaties & Podia in Arnhem | Uit in Arnhem',
   description:

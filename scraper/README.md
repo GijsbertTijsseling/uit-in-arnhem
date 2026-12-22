@@ -14,6 +14,10 @@ Deze module verzorgt het periodiek (automatisch 2× per maand, uitbreidbaar naar
 3. **Meerdere Speeldata Gegroepeerd:** Voorstellingen met meerdere data worden opgeslagen met `production_id` en `performances` JSONB, waardoor de agenda overzichtelijk blijft.
 4. **Circuit Breaker:** Als een website opeens >40% minder events levert, wordt de verwijder-reconciliatie overgeslagen om data-verlies te voorkomen.
 
+## Nieuwe scraper toevoegen (Checklist)
+1. Maak een adapter aan in `scraper/adapters/` en registreer deze in `scraper/main.py` / `scraper/sync_engine.py`.
+2. **Belangrijk voor afbeeldingen (`next.config.ts`):** Next.js Image Optimization staat alleen expliciet toegestane domeinen toe (`images.remotePatterns`) om misbruik en onnodige Vercel Image Transformations te voorkomen. Voeg het host-domein van de afbeeldingen van je nieuwe scraper toe aan `images.remotePatterns` in `next.config.ts` en deploy opnieuw — anders geven afbeeldingen van die bron een `400`-fout.
+
 ## Lokaal Uitvoeren
 
 ### 1. Virtual Environment & Dependencies

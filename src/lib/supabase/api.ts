@@ -554,7 +554,7 @@ export async function uploadImageToSupabase(
   const { error: uploadError } = await supabase.storage
     .from('media')
     .upload(filePath, uploadBody, {
-      cacheControl: '3600',
+      cacheControl: '2678400',
       upsert: true,
       contentType,
     });

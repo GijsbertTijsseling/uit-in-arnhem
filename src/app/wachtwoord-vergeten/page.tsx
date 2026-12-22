@@ -55,6 +55,7 @@ export default function ForgotPasswordPage() {
               alt="Uit in Arnhem"
               fill
               sizes="192px"
+              unoptimized
               className="object-contain"
             />
           </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AgendaItem } from '@/types';
 import { EventCard } from '@/components/agenda/EventCard';
 import { DateFilterStrip } from '@/components/agenda/DateFilterStrip';
@@ -24,6 +25,14 @@ export function AgendaPageClient({
   defaultFilter = 'all',
   defaultPage = 1,
 }: AgendaPageClientProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const urlCategory = searchParams.get('category') || defaultCategory;
+  const urlFilter = searchParams.get('filter') || defaultFilter;
+  const parsedUrlPage = Number(searchParams.get('page'));
+  const urlPage = Number.isInteger(parsedUrlPage) && parsedUrlPage > 0 ? parsedUrlPage : defaultPage;
+
   const normalizeFilter = (filter: string) => {
     if (filter === 'vandaag') return 'today';
     if (filter === 'morgen') return 'tomorrow';
@@ -31,19 +40,23 @@ export function AgendaPageClient({
   };
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(defaultCategory);
-  const [selectedDateFilter, setSelectedDateFilter] = useState(() => normalizeFilter(defaultFilter));
+  const [selectedCategory, setSelectedCategory] = useState(urlCategory);
+  const [selectedDateFilter, setSelectedDateFilter] = useState(() => normalizeFilter(urlFilter));
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
-  const [currentPage, setCurrentPage] = useState(defaultPage);
+  const [currentPage, setCurrentPage] = useState(urlPage);
   const resultsTopRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setSelectedCategory(defaultCategory);
-    setSelectedDateFilter(normalizeFilter(defaultFilter));
-    setCurrentPage(defaultPage);
-  }, [defaultCategory, defaultFilter, defaultPage]);
+    if (urlCategory.toLowerCase() === 'film') {
+      router.replace('/bioscoopagenda');
+      return;
+    }
+    setSelectedCategory(urlCategory);
+    setSelectedDateFilter(normalizeFilter(urlFilter));
+    setCurrentPage(urlPage);
+  }, [urlCategory, urlFilter, urlPage, router]);
 
   const filteredEvents = useMemo(() => {
     const today = new Date();

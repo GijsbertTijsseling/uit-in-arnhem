@@ -115,6 +115,7 @@ export default function ResetPasswordPage() {
               alt="Uit in Arnhem"
               fill
               sizes="192px"
+              unoptimized
               className="object-contain"
             />
           </div>
