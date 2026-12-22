@@ -8,8 +8,7 @@ import { PageViewTracker } from '@/components/analytics/PageViewTracker';
 
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isStandaloneRoute =
-    pathname?.startsWith('/admin') || pathname === '/toegang';
+  const isStandaloneRoute = pathname?.startsWith('/admin');
 
   if (isStandaloneRoute) {
     return <>{children}</>;
