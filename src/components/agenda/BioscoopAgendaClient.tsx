@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { SafeImage as Image } from '@/components/ui/SafeImage';
 import { AgendaItem, EventPerformance } from '@/types';
 import { DateFilterStrip } from '@/components/agenda/DateFilterStrip';
 import { Pagination } from '@/components/common/Pagination';

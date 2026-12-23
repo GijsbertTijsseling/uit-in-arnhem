@@ -1,7 +1,7 @@
 import React from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
+import { SafeImage as Image } from '@/components/ui/SafeImage';
 import { MapPin, Building2, Search, ExternalLink, Calendar, ArrowRight } from 'lucide-react';
 import { getLocations, getEvents } from '@/lib/supabase/api';
 import { ButtonLink } from '@/components/ui/Button';

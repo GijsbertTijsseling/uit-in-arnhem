@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { SafeImage as Image } from '@/components/ui/SafeImage';
 import { Clock, ArrowRight } from 'lucide-react';
 import { Article } from '@/types';
 import { formatDate, isLogoFallbackImage } from '@/lib/utils';

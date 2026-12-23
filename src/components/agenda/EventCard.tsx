@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { SafeImage as Image } from '@/components/ui/SafeImage';
 import { MapPin, Clock, Sparkles, Calendar, AlertCircle } from 'lucide-react';
 import { AgendaItem } from '@/types';
 import { formatTime, formatPrice, isLogoFallbackImage } from '@/lib/utils';
