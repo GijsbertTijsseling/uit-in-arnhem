@@ -21,7 +21,7 @@ import { getLocationBySlug, getEventsByLocation, getLocations } from '@/lib/supa
 import { formatDate, formatTime } from '@/lib/utils';
 import { ButtonLink } from '@/components/ui/Button';
 
-export const revalidate = 300;
+export const revalidate = 900;
 
 interface PageProps {
   params: Promise<{ slug: string }>;

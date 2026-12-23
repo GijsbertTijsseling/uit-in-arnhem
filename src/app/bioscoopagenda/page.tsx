@@ -10,7 +10,7 @@ export const metadata = {
     'Bekijk alle films, specials en aanvangstijden in Focus Filmtheater Arnhem. Filter op vandaag, morgen, dit weekend of een specifieke datum.',
 };
 
-export const revalidate = 60;
+export const revalidate = 900;
 
 interface BioscoopAgendaPageProps {
   searchParams: Promise<{ filter?: string; page?: string }>;
@@ -18,7 +18,7 @@ interface BioscoopAgendaPageProps {
 
 export default async function BioscoopAgendaPage({ searchParams }: BioscoopAgendaPageProps) {
   const resolvedParams = await searchParams;
-  const films = await getEvents({ onlyCinema: true });
+  const films = await getEvents({ onlyCinema: true, throwOnError: true });
   const parsedPage = Number(resolvedParams.page);
   const defaultPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 

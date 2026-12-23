@@ -1,14 +1,14 @@
 import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getArticleBySlug, getArticles, getEvents } from '@/lib/supabase/api';
+import { getArticleBySlug, getRelatedArticles, getRelatedEvents } from '@/lib/supabase/api';
 import { LayoutTemplateView } from '@/components/articles/LayoutTemplateView';
 import { ArticleCard } from '@/components/articles/ArticleCard';
 import { EventCard } from '@/components/agenda/EventCard';
 import { ButtonLink } from '@/components/ui/Button';
 import { ChevronLeft, ArrowRight, Share2, Sparkles } from 'lucide-react';
 
-export const revalidate = 300;
+export const revalidate = 900;
 
 // On-demand ISR: cache elke artikelpagina 5 min op de Vercel CDN zonder alle 400+ pagina's tijdens build te renderen
 export function generateStaticParams() {
@@ -46,16 +46,10 @@ export default async function ArticleDetailPage({ params }: ArticleDetailPagePro
     notFound();
   }
 
-  const [allArticles, allEvents] = await Promise.all([
-    getArticles(),
-    getEvents(),
+  const [relatedArticles, relatedEvents] = await Promise.all([
+    getRelatedArticles({ excludeSlug: article.slug, limit: 3 }),
+    getRelatedEvents({ limit: 3 }),
   ]);
-
-  const relatedArticles = allArticles
-    .filter((a) => a.slug !== article.slug)
-    .slice(0, 3);
-
-  const relatedEvents = allEvents.slice(0, 3);
 
   return (
     <div className="space-y-12">

@@ -7,11 +7,11 @@ export const metadata = {
   description: 'Inspirerende gidsen, restaurantrecensies, interviews en cultuurtips over het leven in Arnhem.',
 };
 
-// Statische ISR-cache (5 min): queryparams worden client-side uitgelezen zodat de CDN-cache werkt
-export const revalidate = 300;
+// Statische ISR-cache (15 min): queryparams worden client-side uitgelezen zodat de CDN-cache werkt
+export const revalidate = 900;
 
 export default async function ArticlesPage() {
-  const articles = await getArticles();
+  const articles = await getArticles({ throwOnError: true });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">

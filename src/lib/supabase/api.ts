@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { createClient } from './client';
 import { Article, AgendaItem, UserProfile, Location, AgendaSource, AgendaSyncLog } from '@/types';
 import { LOCATIONS_CATALOG, getLocationFromCatalog } from '@/data/locationsData';
@@ -6,6 +7,21 @@ import {
   EVENT_CATEGORIES,
   normalizeArticleCategorySlug,
 } from '@/data/mockData';
+
+// Request-level deduplication in React Server Components (safe no-op in Client Components)
+const requestCache: <T extends (...args: any[]) => any>(fn: T) => T =
+  typeof (React as any).cache === 'function' ? (React as any).cache : (fn) => fn;
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const ARTICLE_LIST_SELECT =
+  'id, slug, title, excerpt, featured_image, author_id, author_name, category_id, status, is_featured, layout_template, tags, published_at, created_at, updated_at, categories(name, slug), profiles(id, full_name)';
+const ARTICLE_DETAIL_SELECT = '*, categories(name, slug), profiles(id, full_name)';
+
+const EVENT_LIST_SELECT =
+  'id, slug, title, short_description, start_date, end_date, venue_name, venue_address, venue_city, price_type, price, ticket_url, is_highlight, status, featured_image, organizer_name, location_id, source, source_id, source_url, production_id, performances, created_at, updated_at, event_categories(name, slug), locations(id, slug, name, address, postal_code, city, website, coordinates, featured_image)';
+const EVENT_DETAIL_SELECT =
+  '*, event_categories(name, slug), locations(id, slug, name, address, postal_code, city, website, coordinates, featured_image)';
 
 // Helper to sanitize html string to plain text for excerpts
 function cleanHtml(html: string): string {
@@ -31,7 +47,9 @@ export function mapArticleItem(item: any): Article {
     id: item.id || `art-${item.slug}`,
     slug: item.slug,
     title: item.title,
-    excerpt: cleanHtml(item.excerpt) || cleanHtml(item.content).slice(0, 160) + '...',
+    excerpt:
+      cleanHtml(item.excerpt) ||
+      (item.content ? cleanHtml(item.content).slice(0, 160) + '...' : ''),
     content: item.content || '',
     featured_image_url: resolveMediaImage(
       item.featured_image ||
@@ -54,35 +72,81 @@ export function mapArticleItem(item: any): Article {
   };
 }
 
-export async function getArticles(): Promise<Article[]> {
+export async function getArticles(
+  options: { includeContent?: boolean; limit?: number; throwOnError?: boolean } = {}
+): Promise<Article[]> {
   try {
     const supabase = createClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from('articles')
-      .select('*, categories(name, slug), profiles(id, full_name)')
+      .select(options.includeContent ? ARTICLE_DETAIL_SELECT : ARTICLE_LIST_SELECT)
       .eq('status', 'published')
       .order('published_at', { ascending: false });
 
+    if (options.limit && options.limit > 0) {
+      query = query.limit(options.limit);
+    }
+
+    const { data, error } = await query;
+
     if (error || !data) {
       console.error('Error fetching articles:', error);
+      if (options.throwOnError) {
+        throw new Error(`Failed to fetch articles: ${error?.message || 'unknown error'}`);
+      }
       return [];
     }
 
     return data.map(mapArticleItem);
   } catch (err) {
     console.error('Failed to get articles:', err);
+    if (options.throwOnError) throw err;
     return [];
   }
 }
 
-export async function getArticleBySlug(slug: string): Promise<Article | null> {
+export async function getRelatedArticles(
+  options: { excludeSlug?: string; limit?: number } = {}
+): Promise<Article[]> {
+  try {
+    const limit = options.limit ?? 3;
+    const supabase = createClient();
+    let query = supabase
+      .from('articles')
+      .select(ARTICLE_LIST_SELECT)
+      .eq('status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(limit + 1);
+
+    if (options.excludeSlug) {
+      query = query.neq('slug', options.excludeSlug);
+    }
+
+    const { data, error } = await query;
+    if (error || !data) {
+      console.error('Error fetching related articles:', error);
+      return [];
+    }
+
+    return data.map(mapArticleItem).slice(0, limit);
+  } catch (err) {
+    console.error('Failed to get related articles:', err);
+    return [];
+  }
+}
+
+export const getArticleBySlug = requestCache(async (slug: string): Promise<Article | null> => {
   try {
     const supabase = createClient();
-    const { data, error } = await supabase
+    let primaryQuery = supabase
       .from('articles')
-      .select('*, categories(name, slug), profiles(id, full_name)')
-      .or(`slug.eq.${slug},id.eq.${slug}`)
-      .maybeSingle();
+      .select(ARTICLE_DETAIL_SELECT);
+
+    primaryQuery = UUID_REGEX.test(slug)
+      ? primaryQuery.or(`slug.eq.${slug},id.eq.${slug}`)
+      : primaryQuery.eq('slug', slug);
+
+    const { data } = await primaryQuery.maybeSingle();
 
     if (data) {
       return mapArticleItem(data);
@@ -91,7 +155,7 @@ export async function getArticleBySlug(slug: string): Promise<Article | null> {
     // Try case-insensitive lookup
     const { data: ciData } = await supabase
       .from('articles')
-      .select('*, categories(name, slug), profiles(id, full_name)')
+      .select(ARTICLE_DETAIL_SELECT)
       .ilike('slug', slug)
       .maybeSingle();
 
@@ -104,7 +168,7 @@ export async function getArticleBySlug(slug: string): Promise<Article | null> {
     console.error('Failed to get article by slug:', err);
     return null;
   }
-}
+});
 
 export function isCinemaEvent(event: { source?: string | null; category?: string | null }): boolean {
   const source = (event.source || '').toLowerCase();
@@ -112,14 +176,72 @@ export function isCinemaEvent(event: { source?: string | null; category?: string
   return source === 'focus' || category === 'film';
 }
 
+function mapEventItem(item: any): AgendaItem {
+  const loc = item.locations || (item.venue_name ? getLocationFromCatalog(item.venue_name) : null);
+  return {
+    id: item.id || `evt-${item.slug}`,
+    slug: item.slug,
+    title: item.title,
+    short_description:
+      cleanHtml(item.short_description) ||
+      (item.description ? cleanHtml(item.description).slice(0, 140) + '...' : ''),
+    full_description: item.description || '',
+    hero_image_url: resolveMediaImage(
+      item.featured_image ||
+      item.hero_image ||
+      item.hero_image_url ||
+      loc?.featured_image
+    ),
+    category: item.event_categories?.slug || item.category_slug || item.category || 'cultuur',
+    start_date: item.start_date,
+    end_date: item.end_date,
+    is_all_day: !!item.is_all_day,
+    is_recurring: !!item.is_recurring,
+    recurrence_rule: item.recurrence_rule,
+    venue_name: item.venue_name || loc?.name || 'Arnhem',
+    venue_address: item.venue_address || loc?.address || 'Arnhem',
+    venue_city: item.venue_city || loc?.city || 'Arnhem',
+    location_id: item.location_id || loc?.id || null,
+    location_slug: loc?.slug || null,
+    location: loc || null,
+    coordinates: item.coordinates || loc?.coordinates,
+    price_type: item.price_type || (item.price === 0 ? 'free' : 'paid'),
+    price_from: item.price_from ?? item.price ?? null,
+    price_to: item.price_to,
+    ticket_url: item.ticket_url,
+    organizer_name: item.organizer_name || undefined,
+    status: item.status || 'published',
+    is_highlight: !!item.is_highlight,
+    source: item.source || 'manual',
+    source_id: item.source_id,
+    source_url: item.source_url,
+    production_id: item.production_id,
+    performances: item.performances || [],
+    is_manually_edited: !!item.is_manually_edited,
+    manual_override_fields: item.manual_override_fields || [],
+    missing_count: item.missing_count || 0,
+    missing_since: item.missing_since,
+    last_synced_at: item.last_synced_at,
+    created_at: item.created_at,
+    updated_at: item.updated_at,
+  };
+}
+
 export async function getEvents(
-  options: { includePast?: boolean; includeCinema?: boolean; onlyCinema?: boolean } = {}
+  options: {
+    includePast?: boolean;
+    includeCinema?: boolean;
+    onlyCinema?: boolean;
+    includeFullDescription?: boolean;
+    limit?: number;
+    throwOnError?: boolean;
+  } = {}
 ): Promise<AgendaItem[]> {
   try {
     const supabase = createClient();
     let query = supabase
       .from('events')
-      .select('*, event_categories(name, slug), locations(id, slug, name, address, postal_code, city, website, coordinates, featured_image)')
+      .select(options.includeFullDescription ? EVENT_DETAIL_SELECT : EVENT_LIST_SELECT)
       .eq('status', 'published')
       .order('start_date', { ascending: true });
 
@@ -130,61 +252,27 @@ export async function getEvents(
       query = query.or(`end_date.gte.${todayIso},and(end_date.is.null,start_date.gte.${todayIso})`);
     }
 
+    if (options.onlyCinema) {
+      query = query.eq('source', 'focus');
+    } else if (!options.includeCinema) {
+      query = query.neq('source', 'focus');
+    }
+
+    if (options.limit && options.limit > 0) {
+      query = query.limit(options.limit);
+    }
+
     const { data, error } = await query;
 
     if (error || !data) {
       console.error('Error fetching events:', error);
+      if (options.throwOnError) {
+        throw new Error(`Failed to fetch events: ${error?.message || 'unknown error'}`);
+      }
       return [];
     }
 
-    const mapped: AgendaItem[] = data.map((item: any) => {
-      const loc = item.locations || (item.venue_name ? getLocationFromCatalog(item.venue_name) : null);
-      return {
-        id: item.id || `evt-${item.slug}`,
-        slug: item.slug,
-        title: item.title,
-        short_description: cleanHtml(item.short_description) || cleanHtml(item.description).slice(0, 140) + '...',
-        full_description: item.description || '',
-        hero_image_url: resolveMediaImage(
-          item.featured_image ||
-          item.hero_image ||
-          item.hero_image_url ||
-          loc?.featured_image
-        ),
-        category: item.event_categories?.slug || item.category_slug || item.category || 'cultuur',
-        start_date: item.start_date,
-        end_date: item.end_date,
-        is_all_day: !!item.is_all_day,
-        is_recurring: !!item.is_recurring,
-        recurrence_rule: item.recurrence_rule,
-        venue_name: item.venue_name || loc?.name || 'Arnhem',
-        venue_address: item.venue_address || loc?.address || 'Arnhem',
-        venue_city: item.venue_city || loc?.city || 'Arnhem',
-        location_id: item.location_id || loc?.id || null,
-        location_slug: loc?.slug || null,
-        location: loc || null,
-        coordinates: item.coordinates || loc?.coordinates,
-        price_type: item.price_type || (item.price === 0 ? 'free' : 'paid'),
-        price_from: item.price_from ?? item.price ?? null,
-        price_to: item.price_to,
-        ticket_url: item.ticket_url,
-        organizer_name: item.organizer_name || undefined,
-        status: item.status || 'published',
-        is_highlight: !!item.is_highlight,
-        source: item.source || 'manual',
-        source_id: item.source_id,
-        source_url: item.source_url,
-        production_id: item.production_id,
-        performances: item.performances || [],
-        is_manually_edited: !!item.is_manually_edited,
-        manual_override_fields: item.manual_override_fields || [],
-        missing_count: item.missing_count || 0,
-        missing_since: item.missing_since,
-        last_synced_at: item.last_synced_at,
-        created_at: item.created_at,
-        updated_at: item.updated_at,
-      };
-    });
+    const mapped: AgendaItem[] = data.map(mapEventItem);
 
     if (options.onlyCinema) {
       return mapped.filter((item) => isCinemaEvent(item));
@@ -195,8 +283,30 @@ export async function getEvents(
     return mapped;
   } catch (err) {
     console.error('Failed to get events:', err);
+    if (options.throwOnError) throw err;
     return [];
   }
+}
+
+export async function getRelatedEvents(
+  options: {
+    excludeSlug?: string;
+    onlyCinema?: boolean;
+    includeCinema?: boolean;
+    limit?: number;
+  } = {}
+): Promise<AgendaItem[]> {
+  const limit = options.limit ?? 3;
+  // Fetch slightly more rows in case excludeSlug or cinema category filter trims 1-2 items
+  const events = await getEvents({
+    includePast: false,
+    onlyCinema: options.onlyCinema,
+    includeCinema: options.includeCinema,
+    limit: limit + 4,
+  });
+  return events
+    .filter((e) => !options.excludeSlug || e.slug !== options.excludeSlug)
+    .slice(0, limit);
 }
 
 export function mapAdminEventItem(item: any): AgendaItem {
@@ -285,16 +395,42 @@ export async function getAllEventsForAdmin(options: { status?: string } = {}): P
   }
 }
 
-export async function getEventBySlug(slug: string): Promise<AgendaItem | null> {
-  const events = await getEvents({ includePast: true, includeCinema: true });
-  const lower = slug.toLowerCase();
-  const match = events.find((e) =>
-    e.slug === slug ||
-    e.id === slug ||
-    e.slug.toLowerCase() === lower
-  );
-  return match || null;
-}
+export const getEventBySlug = requestCache(async (slug: string): Promise<AgendaItem | null> => {
+  try {
+    const supabase = createClient();
+    let primaryQuery = supabase
+      .from('events')
+      .select(EVENT_DETAIL_SELECT)
+      .eq('status', 'published');
+
+    primaryQuery = UUID_REGEX.test(slug)
+      ? primaryQuery.or(`slug.eq.${slug},id.eq.${slug}`)
+      : primaryQuery.eq('slug', slug);
+
+    const { data } = await primaryQuery.maybeSingle();
+
+    if (data) {
+      return mapEventItem(data);
+    }
+
+    // Fallback: case-insensitive slug lookup
+    const { data: ciData } = await supabase
+      .from('events')
+      .select(EVENT_DETAIL_SELECT)
+      .eq('status', 'published')
+      .ilike('slug', slug)
+      .maybeSingle();
+
+    if (ciData) {
+      return mapEventItem(ciData);
+    }
+
+    return null;
+  } catch (err) {
+    console.error('Failed to get event by slug:', err);
+    return null;
+  }
+});
 
 export async function getLocations(): Promise<Location[]> {
   try {
@@ -345,14 +481,15 @@ export async function getLocations(): Promise<Location[]> {
   }
 }
 
-export async function getLocationBySlug(slug: string): Promise<Location | null> {
+export const getLocationBySlug = requestCache(async (slug: string): Promise<Location | null> => {
   try {
     const supabase = createClient();
-    const { data, error } = await supabase
-      .from('locations')
-      .select('*')
-      .or(`slug.eq.${slug},id.eq.${slug}`)
-      .maybeSingle();
+    let query = supabase.from('locations').select('*');
+    query = UUID_REGEX.test(slug)
+      ? query.or(`slug.eq.${slug},id.eq.${slug}`)
+      : query.eq('slug', slug);
+
+    const { data, error } = await query.maybeSingle();
 
     if (!error && data) {
       return {
@@ -381,22 +518,63 @@ export async function getLocationBySlug(slug: string): Promise<Location | null> 
   // Fallback to catalog
   const fallback = getLocationFromCatalog(slug);
   return fallback || null;
-}
+});
 
 export async function getEventsByLocation(
   locationIdOrSlug: string,
-  options: { includePast?: boolean } = {}
+  options: { includePast?: boolean; limit?: number } = {}
 ): Promise<AgendaItem[]> {
-  const events = await getEvents({ ...options, includeCinema: true });
-  const lower = locationIdOrSlug.toLowerCase();
+  try {
+    const supabase = createClient();
+    const location = await getLocationBySlug(locationIdOrSlug);
 
-  return events.filter((e) => {
-    if (e.location_id && e.location_id === locationIdOrSlug) return true;
-    if (e.location_slug && e.location_slug.toLowerCase() === lower) return true;
-    if (e.location?.slug && e.location.slug.toLowerCase() === lower) return true;
-    if (e.venue_name && e.venue_name.toLowerCase().includes(lower)) return true;
-    return false;
-  });
+    let query = supabase
+      .from('events')
+      .select(EVENT_LIST_SELECT)
+      .eq('status', 'published')
+      .order('start_date', { ascending: true });
+
+    if (!options.includePast) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayIso = today.toISOString();
+      query = query.or(`end_date.gte.${todayIso},and(end_date.is.null,start_date.gte.${todayIso})`);
+    }
+
+    // Filter directly in SQL instead of fetching all 800+ events
+    const orFilters: string[] = [];
+    if (location?.id && UUID_REGEX.test(location.id)) {
+      orFilters.push(`location_id.eq.${location.id}`);
+    } else if (UUID_REGEX.test(locationIdOrSlug)) {
+      orFilters.push(`location_id.eq.${locationIdOrSlug}`);
+    }
+
+    const safeName = (location?.name || locationIdOrSlug).replace(/[,%()]/g, '').trim();
+    if (safeName) {
+      orFilters.push(`venue_name.ilike.%${safeName}%`);
+    }
+
+    if (orFilters.length > 0) {
+      query = query.or(orFilters.join(','));
+    }
+
+    if (options.limit && options.limit > 0) {
+      query = query.limit(options.limit);
+    } else {
+      query = query.limit(100);
+    }
+
+    const { data, error } = await query;
+    if (error || !data) {
+      console.error('Error fetching events by location:', error);
+      return [];
+    }
+
+    return data.map(mapEventItem);
+  } catch (err) {
+    console.error('Failed to get events by location:', err);
+    return [];
+  }
 }
 
 const ALLOWED_UPLOAD_MIME_TYPES = new Set([

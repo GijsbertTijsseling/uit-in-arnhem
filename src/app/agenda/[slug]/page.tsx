@@ -2,7 +2,7 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getEventBySlug, getEvents, getLocations, isCinemaEvent } from '@/lib/supabase/api';
+import { getEventBySlug, getRelatedEvents, getLocationBySlug, isCinemaEvent } from '@/lib/supabase/api';
 import { CalendarExport } from '@/components/agenda/CalendarExport';
 import { EventCard } from '@/components/agenda/EventCard';
 import { EventHeroImage } from '@/components/agenda/EventHeroImage';
@@ -25,7 +25,7 @@ import {
 import { formatDateTime, formatDate, formatTime, formatPrice } from '@/lib/utils';
 import { formatRichContent } from '@/lib/contentRenderer';
 
-export const revalidate = 300;
+export const revalidate = 900;
 
 // On-demand ISR: cache elke eventpagina 5 min op de Vercel CDN zonder alle 800+ pagina's tijdens build te renderen
 export function generateStaticParams() {
@@ -64,16 +64,6 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   }
 
   const isCinema = isCinemaEvent(event);
-  const [allEvents, allLocations] = await Promise.all([
-    getEvents(isCinema ? { onlyCinema: true } : {}),
-    getLocations(),
-  ]);
-  const relatedEvents = allEvents
-    .filter((e) => e.slug !== event.slug)
-    .slice(0, 3);
-
-  const isFree = event.price_type === 'free' || event.price_from === 0;
-
   const candidateSlug =
     event.location_slug ||
     event.location?.slug ||
@@ -81,9 +71,17 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
       ? event.venue_name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '')
       : null);
 
-  const matchedLocation = candidateSlug
-    ? allLocations.find((loc) => loc.slug === candidateSlug)
-    : undefined;
+  const [relatedEvents, matchedLocation] = await Promise.all([
+    getRelatedEvents({
+      excludeSlug: event.slug,
+      onlyCinema: isCinema,
+      includeCinema: isCinema,
+      limit: 3,
+    }),
+    candidateSlug ? getLocationBySlug(candidateSlug) : Promise.resolve(null),
+  ]);
+
+  const isFree = event.price_type === 'free' || event.price_from === 0;
   const targetLocationSlug = matchedLocation ? matchedLocation.slug : null;
 
   const addressQuery = [

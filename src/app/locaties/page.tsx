@@ -6,7 +6,7 @@ import { MapPin, Building2, Search, ExternalLink, Calendar, ArrowRight } from 'l
 import { getLocations, getEvents } from '@/lib/supabase/api';
 import { ButtonLink } from '@/components/ui/Button';
 
-export const revalidate = 300;
+export const revalidate = 900;
 
 export const metadata: Metadata = {
   title: 'Culturele Locaties & Podia in Arnhem | Uit in Arnhem',
@@ -15,7 +15,10 @@ export const metadata: Metadata = {
 };
 
 export default async function LocatiesPage() {
-  const [locations, events] = await Promise.all([getLocations(), getEvents({ includePast: false, includeCinema: true })]);
+  const [locations, events] = await Promise.all([
+    getLocations(),
+    getEvents({ includePast: false, includeCinema: true, throwOnError: true }),
+  ]);
 
   // Count events per location
   const eventCounts: { [key: string]: number } = {};
